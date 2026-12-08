@@ -9,10 +9,12 @@ import { LocalStrategy } from './strategies/local.strategy';
 import { UserService } from '../user/user.service';
 import { RoleService } from '../role/role.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { MailModule } from '../mail/mail.module';
 
 @Module({
   imports: [
     PassportModule,
+    MailModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

@@ -22,7 +22,16 @@ async function main() {
     },
   });
 
-  console.log('Seeded roles:', { adminRole, superAdminRole });
+  const userRole = await prisma.role.upsert({
+    where: { slug: 'user' },
+    update: {},
+    create: {
+      roleName: 'User',
+      slug: 'user',
+    },
+  });
+
+  console.log('Seeded roles:', { adminRole, superAdminRole, userRole });
 }
 
 main()

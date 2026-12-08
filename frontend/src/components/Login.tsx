@@ -122,7 +122,10 @@ export const Login = () => {
             </div>
 
             <div className="form-group">
-              <label className="form-label" htmlFor="login-password">Password</label>
+              <div className="form-label-row">
+                <label className="form-label" htmlFor="login-password">Password</label>
+                <Link className="auth-link" to="/forgot-password">Forgot password?</Link>
+              </div>
               <div className="input-wrap">
                 <input
                   id="login-password"

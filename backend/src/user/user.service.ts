@@ -38,6 +38,33 @@ export class UserService {
     });
   }
 
+  async findByResetTokenHash(tokenHash: string) {
+    return this.prisma.user.findUnique({
+      where: { resetPasswordToken: tokenHash },
+    });
+  }
+
+  async setResetToken(id: number, tokenHash: string, expiresAt: Date) {
+    return this.prisma.user.update({
+      where: { id },
+      data: {
+        resetPasswordToken: tokenHash,
+        resetPasswordExpires: expiresAt,
+      },
+    });
+  }
+
+  async updatePasswordAndClearResetToken(id: number, password: string) {
+    return this.prisma.user.update({
+      where: { id },
+      data: {
+        password,
+        resetPasswordToken: null,
+        resetPasswordExpires: null,
+      },
+    });
+  }
+
   async softDelete(id: number) {
     return this.prisma.user.update({
       where: { id },
