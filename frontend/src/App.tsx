@@ -1,29 +1,65 @@
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
 import { Login } from './components/Login'
 import { Register } from './components/Register'
 import { ForgotPassword } from './components/ForgotPassword'
 import { ResetPassword } from './components/ResetPassword'
 import { Profile } from './components/Profile'
-import { ProtectedRoute } from './components/ProtectedRoute'
+import { ProtectedRoute as AuthProtectedRoute } from './components/ProtectedRoute'
+import { LoginForm } from './components/auth/LoginForm'
+import SpinPage from './pages/SpinPage'
+import AdminDashboard from './pages/admin/AdminDashboard'
+import { SpinnerManagement } from './pages/admin/SpinnerManagement'
+import UserManagement from './pages/admin/UserManagement'
+import { SpinnerProvider } from './context/SpinnerContext'
+import { AuthProvider } from './context/AuthContext'
+import { ProtectedRoute as DevProtectedRoute } from './components/auth/ProtectedRoute'
 
-export default function App() {
+function App() {
   return (
-    <Router>
-      <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/forgot-password" element={<ForgotPassword />} />
-        <Route path="/reset-password" element={<ResetPassword />} />
-        <Route
-          path="/profile"
-          element={
-            <ProtectedRoute>
-              <Profile />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="/" element={<Navigate to="/login" replace />} />
-      </Routes>
-    </Router>
+    <AuthProvider>
+      <SpinnerProvider>
+        <Router>
+          <div className="min-h-screen bg-white dark:bg-[#0b0c10]">
+            <Routes>
+              <Route path="/" element={<LoginForm />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
+              <Route
+                path="/profile"
+                element={
+                  <AuthProtectedRoute>
+                    <Profile />
+                  </AuthProtectedRoute>
+                }
+              />
+              <Route path="/spin-page" element={
+                <DevProtectedRoute allowedRoles={['user']}>
+                  <SpinPage />
+                </DevProtectedRoute>
+              } />
+              <Route path="/admin-dashboard" element={
+                <DevProtectedRoute allowedRoles={['super_admin']}>
+                  <AdminDashboard />
+                </DevProtectedRoute>
+              } />
+              <Route path="/admin/spinners" element={
+                <DevProtectedRoute allowedRoles={['super_admin']}>
+                  <SpinnerManagement />
+                </DevProtectedRoute>
+              } />
+              <Route path="/admin/users" element={
+                <DevProtectedRoute allowedRoles={['super_admin']}>
+                  <UserManagement />
+                </DevProtectedRoute>
+              } />
+            </Routes>
+          </div>
+        </Router>
+      </SpinnerProvider>
+    </AuthProvider>
   )
 }
+
+export default App

@@ -53,9 +53,7 @@ describe('AuthService', () => {
       softDelete: jest.fn(),
       findByResetTokenHash: jest.fn(),
       setResetToken: jest.fn().mockResolvedValue(undefined),
-      updatePasswordAndClearResetToken: jest
-        .fn()
-        .mockResolvedValue(undefined),
+      updatePasswordAndClearResetToken: jest.fn().mockResolvedValue(undefined),
     };
     roleService = {
       findBySlug: jest.fn().mockResolvedValue(userRole),
