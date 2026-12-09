@@ -5,14 +5,24 @@ import { User } from '../database/entities';
 
 @Injectable()
 export class UserService {
-  constructor(@InjectRepository(User) private readonly users: Repository<User>) {}
+  constructor(
+    @InjectRepository(User) private readonly users: Repository<User>,
+  ) {}
 
   async findByEmail(email: string) {
-    return this.users.findOne({ where: { email }, relations: { role: true }, withDeleted: true });
+    return this.users.findOne({
+      where: { email },
+      relations: { role: true },
+      withDeleted: true,
+    });
   }
 
   async findById(id: number) {
-    return this.users.findOne({ where: { id }, relations: { role: true }, withDeleted: true });
+    return this.users.findOne({
+      where: { id },
+      relations: { role: true },
+      withDeleted: true,
+    });
   }
 
   async create(data: {
@@ -36,6 +46,31 @@ export class UserService {
       throw new Error('Created user could not be loaded');
     }
     return user;
+  }
+
+  async findByResetTokenHash(tokenHash: string) {
+    return this.users.findOne({
+      where: { resetPasswordToken: tokenHash },
+      relations: { role: true },
+      withDeleted: true,
+    });
+  }
+
+  async setResetToken(id: number, tokenHash: string, expiresAt: Date) {
+    await this.users.update(id, {
+      resetPasswordToken: tokenHash,
+      resetPasswordExpires: expiresAt,
+    });
+    return this.findById(id);
+  }
+
+  async updatePasswordAndClearResetToken(id: number, password: string) {
+    await this.users.update(id, {
+      password,
+      resetPasswordToken: null,
+      resetPasswordExpires: null,
+    });
+    return this.findById(id);
   }
 
   async softDelete(id: number) {

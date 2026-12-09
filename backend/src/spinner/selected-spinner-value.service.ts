@@ -10,15 +10,25 @@ export class SelectedSpinnerValueService {
     private readonly values: Repository<SelectedSpinnerValue>,
   ) {}
 
-  async create(data: { userId: number; selectedColor: number; amount: string; spinnerId: number }) {
+  async create(data: {
+    userId: number;
+    selectedColor: number;
+    amount: string;
+    spinnerId: number;
+  }) {
     return this.values.save(this.values.create(data));
   }
 
-  async createMany(userId: number, selections: { spinnerId: number; selectedColor: number; amount: string }[]) {
-    const result = await this.values.insert(selections.map(s => ({
+  async createMany(
+    userId: number,
+    selections: { spinnerId: number; selectedColor: number; amount: string }[],
+  ) {
+    const result = await this.values.insert(
+      selections.map((s) => ({
         ...s,
         userId,
-      })));
+      })),
+    );
     return { count: result.identifiers.length };
   }
 
@@ -31,7 +41,8 @@ export class SelectedSpinnerValueService {
   }
 
   async findAll() {
-    return this.values.createQueryBuilder('value')
+    return this.values
+      .createQueryBuilder('value')
       .leftJoinAndSelect('value.color', 'color')
       .leftJoin('value.user', 'user')
       .addSelect(['user.id', 'user.email'])
@@ -42,7 +53,8 @@ export class SelectedSpinnerValueService {
   }
 
   async getStats() {
-    const rows = await this.values.createQueryBuilder('value')
+    const rows = await this.values
+      .createQueryBuilder('value')
       .select('value.spinnerId', 'spinnerId')
       .addSelect('value.selectedColor', 'selectedColor')
       .addSelect('COUNT(*)', 'count')

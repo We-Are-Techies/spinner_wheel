@@ -1,4 +1,13 @@
-import { Controller, Post, Body, UseGuards, Request, Get, Param, ParseIntPipe } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Body,
+  UseGuards,
+  Request,
+  Get,
+  Param,
+  ParseIntPipe,
+} from '@nestjs/common';
 import { SelectedSpinnerValueService } from './selected-spinner-value.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -25,14 +34,14 @@ export class SelectedSpinnerValueController {
 
   @Get()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('super_admin')
+  @Roles('admin', 'super_admin')
   async findAll() {
     return this.service.findAll();
   }
 
   @Get('stats')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('super_admin')
+  @Roles('admin', 'super_admin')
   async getStats() {
     return this.service.getStats();
   }

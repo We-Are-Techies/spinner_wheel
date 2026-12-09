@@ -1,4 +1,13 @@
-import { Column, CreateDateColumn, DeleteDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import {
+  Column,
+  CreateDateColumn,
+  DeleteDateColumn,
+  Entity,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from 'typeorm';
 import { Spinner } from './spinner.entity';
 import { SpinnerColor } from './spinner-color.entity';
 import { User } from './user.entity';
@@ -20,15 +29,21 @@ export class SelectedSpinnerValue {
   @Column({ name: 'spinner_id' })
   spinnerId: number;
 
-  @ManyToOne(() => User, (user) => user.selectedSpinnerValues, { onDelete: 'CASCADE' })
+  @ManyToOne(() => User, (user) => user.selectedSpinnerValues, {
+    onDelete: 'CASCADE',
+  })
   @JoinColumn({ name: 'user_id' })
   user: User;
 
-  @ManyToOne(() => SpinnerColor, (color) => color.selectedSpinnerValues, { onDelete: 'CASCADE' })
+  @ManyToOne(() => SpinnerColor, (color) => color.selectedSpinnerValues, {
+    onDelete: 'CASCADE',
+  })
   @JoinColumn({ name: 'selected_color' })
   color: SpinnerColor;
 
-  @ManyToOne(() => Spinner, (spinner) => spinner.selectedSpinnerValues, { onDelete: 'CASCADE' })
+  @ManyToOne(() => Spinner, (spinner) => spinner.selectedSpinnerValues, {
+    onDelete: 'CASCADE',
+  })
   @JoinColumn({ name: 'spinner_id' })
   spinner: Spinner;
 

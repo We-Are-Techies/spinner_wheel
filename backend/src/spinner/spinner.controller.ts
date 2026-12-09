@@ -1,4 +1,11 @@
-import { Controller, Get, Post, Body, UseGuards, Request } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  UseGuards,
+  Request,
+} from '@nestjs/common';
 import { SpinnerService } from './spinner.service';
 import { CreateSpinnerDto } from './dto/create-spinner.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -11,7 +18,7 @@ export class SpinnerController {
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('super_admin')
+  @Roles('admin', 'super_admin')
   async create(@Body() createSpinnerDto: CreateSpinnerDto, @Request() req) {
     // Optionally set user_id to current admin
     if (!createSpinnerDto.userId) {

@@ -8,7 +8,14 @@ import { AuthModule } from './auth/auth.module';
 import { UserModule } from './user/user.module';
 import { RoleModule } from './role/role.module';
 import { SpinnerModule } from './spinner/spinner.module';
-import { Role, SelectedSpinnerValue, Spinner, SpinnerAmount, SpinnerColor, User } from './database/entities';
+import {
+  Role,
+  SelectedSpinnerValue,
+  Spinner,
+  SpinnerAmount,
+  SpinnerColor,
+  User,
+} from './database/entities';
 
 @Module({
   imports: [
@@ -21,7 +28,14 @@ import { Role, SelectedSpinnerValue, Spinner, SpinnerAmount, SpinnerColor, User 
       useFactory: (config: ConfigService) => ({
         type: 'postgres',
         url: config.getOrThrow<string>('DATABASE_URL'),
-        entities: [Role, User, SpinnerAmount, SpinnerColor, Spinner, SelectedSpinnerValue],
+        entities: [
+          Role,
+          User,
+          SpinnerAmount,
+          SpinnerColor,
+          Spinner,
+          SelectedSpinnerValue,
+        ],
         synchronize: false,
         logging: config.get<string>('TYPEORM_LOGGING') === 'true',
       }),

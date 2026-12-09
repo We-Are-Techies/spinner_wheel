@@ -5,6 +5,7 @@ export async function seedRoles(dataSource: DataSource) {
   const repository = dataSource.getRepository(Role);
   await repository.upsert(
     [
+      { roleName: 'Admin', slug: 'admin' },
       { roleName: 'User', slug: 'user' },
       { roleName: 'Super Admin', slug: 'super_admin' },
     ],

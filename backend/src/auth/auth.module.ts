@@ -8,10 +8,12 @@ import { JwtStrategy } from './strategies/jwt.strategy';
 import { LocalStrategy } from './strategies/local.strategy';
 import { UserModule } from '../user/user.module';
 import { RoleModule } from '../role/role.module';
+import { MailModule } from '../mail/mail.module';
 
 @Module({
   imports: [
     PassportModule,
+    MailModule,
     UserModule,
     RoleModule,
     JwtModule.registerAsync({
@@ -21,7 +23,7 @@ import { RoleModule } from '../role/role.module';
         const expiresIn = configService.get<string>('JWT_EXPIRES_IN') || '7d';
         return {
           secret: configService.get<string>('JWT_SECRET'),
-          signOptions: { 
+          signOptions: {
             expiresIn: expiresIn as any,
           },
         };

@@ -1,4 +1,14 @@
-import { Column, CreateDateColumn, DeleteDateColumn, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import {
+  Column,
+  CreateDateColumn,
+  DeleteDateColumn,
+  Entity,
+  JoinColumn,
+  ManyToOne,
+  OneToMany,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from 'typeorm';
 import { User } from './user.entity';
 import { SelectedSpinnerValue } from './selected-spinner-value.entity';
 
@@ -19,7 +29,10 @@ export class Spinner {
   @Column({ name: 'user_id', nullable: true })
   userId?: number;
 
-  @ManyToOne(() => User, (user) => user.spinners, { nullable: true, onDelete: 'SET NULL' })
+  @ManyToOne(() => User, (user) => user.spinners, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
   @JoinColumn({ name: 'user_id' })
   user?: User;
 

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
@@ -57,8 +57,9 @@ export const LoginForm: React.FC = () => {
       }
 
       login(data.access_token, data.user);
-      
-      if (data.user.role.slug === 'super_admin') {
+
+      const role = data.user.role.slug;
+      if (role === 'admin' || role === 'super_admin') {
         navigate('/admin-dashboard');
       } else {
         navigate('/spin-page');
@@ -157,9 +158,9 @@ export const LoginForm: React.FC = () => {
           <CardFooter className="text-center pt-2">
             <p className="text-sm text-gray-600 dark:text-gray-400">
               Don't have an account?{' '}
-              <a href="#" className="font-bold text-primary hover:text-primary/80 transition-colors">
+              <Link to="/register" className="font-bold text-primary hover:text-primary/80 transition-colors">
                 Sign up for free
-              </a>
+              </Link>
             </p>
           </CardFooter>
         </Card>
