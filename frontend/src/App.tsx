@@ -1,5 +1,4 @@
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
-import { Login } from './components/Login'
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
 import { Register } from './components/Register'
 import { ForgotPassword } from './components/ForgotPassword'
 import { ResetPassword } from './components/ResetPassword'
@@ -22,8 +21,9 @@ function App() {
           <div className="min-h-screen bg-white dark:bg-[#0b0c10]">
             <Routes>
               <Route path="/" element={<LoginForm />} />
-              <Route path="/login" element={<Login />} />
+              <Route path="/login" element={<Navigate to="/" replace />} />
               <Route path="/register" element={<Register />} />
+              <Route path="/auth/register" element={<Navigate to="/register" replace />} />
               <Route path="/forgot-password" element={<ForgotPassword />} />
               <Route path="/reset-password" element={<ResetPassword />} />
               <Route
@@ -40,17 +40,17 @@ function App() {
                 </DevProtectedRoute>
               } />
               <Route path="/admin-dashboard" element={
-                <DevProtectedRoute allowedRoles={['super_admin']}>
+                <DevProtectedRoute allowedRoles={['admin', 'super_admin']}>
                   <AdminDashboard />
                 </DevProtectedRoute>
               } />
               <Route path="/admin/spinners" element={
-                <DevProtectedRoute allowedRoles={['super_admin']}>
+                <DevProtectedRoute allowedRoles={['admin', 'super_admin']}>
                   <SpinnerManagement />
                 </DevProtectedRoute>
               } />
               <Route path="/admin/users" element={
-                <DevProtectedRoute allowedRoles={['super_admin']}>
+                <DevProtectedRoute allowedRoles={['admin', 'super_admin']}>
                   <UserManagement />
                 </DevProtectedRoute>
               } />

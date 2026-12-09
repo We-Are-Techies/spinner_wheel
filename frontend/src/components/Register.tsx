@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { API_BASE, setToken } from '../lib/auth'
+import { API_BASE } from '../lib/auth'
+import { useAuth } from '../context/AuthContext'
 
 interface RegisterForm {
   name: string
@@ -29,6 +30,7 @@ export const Register = () => {
   const [success, setSuccess] = useState<string>('')
   const [showPassword, setShowPassword] = useState(false)
   const navigate = useNavigate()
+  const { login } = useAuth()
 
   const validate = (): boolean => {
     const next: FieldErrors = {}
@@ -74,9 +76,9 @@ export const Register = () => {
       })
       const data = await res.json().catch(() => ({}))
       if (res.ok) {
-        setToken(data.access_token)
+        login(data.access_token, data.user)
         setSuccess('Account created. Redirecting…')
-        setTimeout(() => navigate('/profile'), 600)
+        setTimeout(() => navigate('/spin-page'), 600)
       } else {
         const msg = Array.isArray(data.message) ? data.message[0] : data.message
         setApiError(msg || 'Registration failed. Please try again.')

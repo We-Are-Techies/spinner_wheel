@@ -11,6 +11,7 @@ import {
 } from './entities';
 import { InitialSchema1710000000000 } from './migrations/1710000000000-InitialSchema';
 import { AddPasswordResetColumns1720000000000 } from './migrations/1720000000000-AddPasswordResetColumns';
+import { AddUsersUpdatedAtDefault1730000000000 } from './migrations/1730000000000-AddUsersUpdatedAtDefault';
 
 const databaseUrl = process.env.DATABASE_URL;
 
@@ -32,6 +33,7 @@ export const AppDataSource = new DataSource({
   migrations: [
     InitialSchema1710000000000,
     AddPasswordResetColumns1720000000000,
+    AddUsersUpdatedAtDefault1730000000000,
   ],
   synchronize: false,
   logging: process.env.TYPEORM_LOGGING === 'true',

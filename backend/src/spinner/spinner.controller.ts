@@ -18,7 +18,7 @@ export class SpinnerController {
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('super_admin')
+  @Roles('admin', 'super_admin')
   async create(@Body() createSpinnerDto: CreateSpinnerDto, @Request() req) {
     // Optionally set user_id to current admin
     if (!createSpinnerDto.userId) {

@@ -34,14 +34,14 @@ export class SelectedSpinnerValueController {
 
   @Get()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('super_admin')
+  @Roles('admin', 'super_admin')
   async findAll() {
     return this.service.findAll();
   }
 
   @Get('stats')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('super_admin')
+  @Roles('admin', 'super_admin')
   async getStats() {
     return this.service.getStats();
   }

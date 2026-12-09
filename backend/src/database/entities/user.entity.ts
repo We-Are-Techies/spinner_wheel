@@ -31,7 +31,12 @@ export class User {
   @Column()
   password: string;
 
-  @Column({ name: 'reset_password_token', nullable: true, unique: true })
+  @Column({
+    name: 'reset_password_token',
+    type: 'varchar',
+    nullable: true,
+    unique: true,
+  })
   resetPasswordToken?: string | null;
 
   @Column({
