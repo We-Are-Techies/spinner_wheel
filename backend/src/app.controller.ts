@@ -15,7 +15,7 @@ export class AppController {
 
   @Get('admin-only')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('super_admin')
+  @Roles('admin', 'super_admin')
   getAdminData(): string {
     return 'This is admin-only data';
   }

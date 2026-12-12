@@ -1,20 +1,53 @@
-import { IsString, IsNumber, IsBoolean, IsOptional } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
+  IsDateString,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsPositive,
+  IsString,
+  Matches,
+  MaxLength,
+  ValidateNested,
+} from 'class-validator';
+import { SpinnerColorAssignmentDto } from './spinner-color-assignment.dto';
+import { IsValidSpinnerAssignmentSet } from './spinner-assignment.validator';
 
 export class CreateSpinnerDto {
   @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
   spinnerName: string;
 
-  @IsNumber()
-  baseAmount: number;
+  @IsNumber({ maxDecimalPlaces: 2, allowNaN: false, allowInfinity: false })
+  @IsPositive()
+  totalAmount: number;
 
-  @IsNumber()
-  setAmount: number;
+  @IsDateString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'startDate must use YYYY-MM-DD format',
+  })
+  startDate: string;
 
-  @IsNumber()
-  @IsOptional()
-  userId?: number;
+  @IsDateString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'endDate must use YYYY-MM-DD format',
+  })
+  endDate: string;
 
   @IsBoolean()
   @IsOptional()
   activeStatus?: boolean;
+
+  @IsArray()
+  @ArrayMinSize(7)
+  @ArrayMaxSize(7)
+  @ValidateNested({ each: true })
+  @Type(() => SpinnerColorAssignmentDto)
+  @IsValidSpinnerAssignmentSet()
+  colorAssignments: SpinnerColorAssignmentDto[];
 }

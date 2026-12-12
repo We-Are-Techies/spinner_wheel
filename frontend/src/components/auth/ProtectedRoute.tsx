@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
+import { isAdminRole } from './authRoles';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -19,12 +20,19 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowe
     return <Navigate to="/" state={{ from: location }} replace />;
   }
 
-  if (allowedRoles && user?.role?.slug && !allowedRoles.includes(user.role.slug)) {
-    // User is authenticated but doesn't have the right role
-    if (user.role.slug === 'super_admin') {
-      return <Navigate to="/admin-dashboard" replace />;
-    }
-    return <Navigate to="/spin-page" replace />;
+  const role = user?.role?.slug;
+
+  if (allowedRoles && !role) {
+    return <Navigate to="/" replace />;
+  }
+
+  if (allowedRoles && role && !allowedRoles.includes(role)) {
+    return (
+      <Navigate
+        to={isAdminRole(role) ? '/admin-dashboard' : '/spin-page'}
+        replace
+      />
+    );
   }
 
   return <>{children}</>;

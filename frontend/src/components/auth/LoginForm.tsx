@@ -1,10 +1,18 @@
 import React, { useState } from 'react';
 import { Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
+import { Link, useNavigate } from 'react-router-dom';
+import type { User } from '../../context/authTypes';
+import { useAuth } from '../../context/useAuth';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Card, CardContent, CardFooter } from '../ui/Card';
+import { getApiErrorMessage, getThrownErrorMessage } from './authErrors';
+import { isAdminRole } from './authRoles';
+
+interface LoginResponse {
+  access_token: string;
+  user: User;
+}
 
 export const LoginForm: React.FC = () => {
   const navigate = useNavigate();
@@ -44,27 +52,49 @@ export const LoginForm: React.FC = () => {
 
     setIsLoading(true);
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
-      });
-      
-      const data = await response.json();
-      
+      const response = await fetch(
+        `${import.meta.env.VITE_API_URL}/auth/login`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(formData),
+        },
+      );
+
+      const data: unknown = await response.json().catch(() => null);
+
       if (!response.ok) {
-        throw new Error(data.message || 'Login failed');
+        setErrors((previous) => ({
+          ...previous,
+          form: getApiErrorMessage(data, 'Login failed'),
+        }));
+        return;
       }
 
-      login(data.access_token, data.user);
-      
-      if (data.user.role.slug === 'super_admin') {
-        navigate('/admin-dashboard');
-      } else {
-        navigate('/spin-page');
+      const payload = data as Partial<LoginResponse> | null;
+      if (!payload?.access_token || !payload.user?.role?.slug) {
+        setErrors((previous) => ({
+          ...previous,
+          form: 'The server returned an invalid response.',
+        }));
+        return;
       }
-    } catch (err: any) {
-      setErrors(prev => ({ ...prev, form: err.message || 'An error occurred during login' }));
+
+      login(payload.access_token, payload.user);
+      navigate(
+        isAdminRole(payload.user.role.slug)
+          ? '/admin-dashboard'
+          : '/spin-page',
+        { replace: true },
+      );
+    } catch (error: unknown) {
+      setErrors((previous) => ({
+        ...previous,
+        form: getThrownErrorMessage(
+          error,
+          'An error occurred during login',
+        ),
+      }));
     } finally {
       setIsLoading(false);
     }
@@ -72,10 +102,9 @@ export const LoginForm: React.FC = () => {
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
-    // Clear error when user starts typing
+    setFormData((prev) => ({ ...prev, [name]: value }));
     if (errors[name as keyof typeof errors]) {
-      setErrors(prev => ({ ...prev, [name]: '' }));
+      setErrors((prev) => ({ ...prev, [name]: '' }));
     }
   };
 
@@ -86,16 +115,22 @@ export const LoginForm: React.FC = () => {
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary/10 mb-4 animate-in fade-in zoom-in duration-700">
             <Lock className="w-8 h-8 text-primary" />
           </div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white tracking-tight animate-in fade-in slide-in-from-top-4 duration-700 delay-100">Welcome Back</h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-2 animate-in fade-in slide-in-from-top-4 duration-700 delay-200">Please enter your details to sign in</p>
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-white tracking-tight animate-in fade-in slide-in-from-top-4 duration-700 delay-100">
+            Welcome Back
+          </h1>
+          <p className="text-gray-500 dark:text-gray-400 mt-2 animate-in fade-in slide-in-from-top-4 duration-700 delay-200">
+            Please enter your details to sign in
+          </p>
         </div>
 
         <Card className="border-none shadow-2xl bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl animate-in fade-in slide-in-from-bottom-8 duration-700 delay-300 mt-3">
-
           <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
               {errors.form && (
-                <div className="p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg text-sm text-red-600 dark:text-red-400">
+                <div
+                  className="p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg text-sm text-red-600 dark:text-red-400"
+                  role="alert"
+                >
                   {errors.form}
                 </div>
               )}
@@ -105,6 +140,7 @@ export const LoginForm: React.FC = () => {
                 label="Email address"
                 placeholder="name@example.com"
                 icon={<Mail className="w-4 h-4" />}
+                autoComplete="email"
                 value={formData.email}
                 onChange={handleChange}
                 error={errors.email}
@@ -116,6 +152,7 @@ export const LoginForm: React.FC = () => {
                   label="Password"
                   placeholder="••••••••"
                   icon={<Lock className="w-4 h-4" />}
+                  autoComplete="current-password"
                   value={formData.password}
                   onChange={handleChange}
                   error={errors.password}
@@ -126,21 +163,12 @@ export const LoginForm: React.FC = () => {
                   className="absolute right-3 top-[38px] text-gray-400 hover:text-primary transition-colors focus:outline-none"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {showPassword ? (
+                    <EyeOff className="w-4 h-4" />
+                  ) : (
+                    <Eye className="w-4 h-4" />
+                  )}
                 </button>
-              </div>
-
-              <div className="flex items-center justify-between pt-1">
-                <label className="flex items-center gap-2 cursor-pointer group">
-                  <input 
-                    type="checkbox" 
-                    className="w-4 h-4 rounded border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-primary focus:ring-primary/20 cursor-pointer transition-all" 
-                  />
-                  <span className="text-sm text-gray-600 dark:text-gray-400 group-hover:text-gray-900 dark:group-hover:text-gray-200 transition-colors">Remember me</span>
-                </label>
-                <a href="#" className="text-sm font-medium text-primary hover:text-primary/80 transition-colors">
-                  Forgot password?
-                </a>
               </div>
 
               <Button
@@ -157,13 +185,16 @@ export const LoginForm: React.FC = () => {
           <CardFooter className="text-center pt-2">
             <p className="text-sm text-gray-600 dark:text-gray-400">
               Don't have an account?{' '}
-              <a href="#" className="font-bold text-primary hover:text-primary/80 transition-colors">
+              <Link
+                to="/register"
+                className="font-bold text-primary hover:text-primary/80 transition-colors"
+              >
                 Sign up for free
-              </a>
+              </Link>
             </p>
           </CardFooter>
         </Card>
-        
+
         <p className="mt-8 text-center text-xs text-gray-500 dark:text-gray-600">
           &copy; {new Date().getFullYear()} Antigravity. All rights reserved.
         </p>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Bell, Search, User as UserIcon } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
 
 export const Navbar: React.FC = () => {
   const { user } = useAuth();

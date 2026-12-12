@@ -5,7 +5,10 @@ import { SpinnerColor } from '../database/entities';
 
 @Controller('spinner-colors')
 export class SpinnerColorController {
-  constructor(@InjectRepository(SpinnerColor) private readonly colors: Repository<SpinnerColor>) {}
+  constructor(
+    @InjectRepository(SpinnerColor)
+    private readonly colors: Repository<SpinnerColor>,
+  ) {}
 
   @Get()
   async findAll() {

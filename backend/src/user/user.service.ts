@@ -5,14 +5,24 @@ import { User } from '../database/entities';
 
 @Injectable()
 export class UserService {
-  constructor(@InjectRepository(User) private readonly users: Repository<User>) {}
+  constructor(
+    @InjectRepository(User) private readonly users: Repository<User>,
+  ) {}
 
   async findByEmail(email: string) {
-    return this.users.findOne({ where: { email }, relations: { role: true }, withDeleted: true });
+    return this.users.findOne({
+      where: { email },
+      relations: { role: true },
+      withDeleted: true,
+    });
   }
 
   async findById(id: number) {
-    return this.users.findOne({ where: { id }, relations: { role: true }, withDeleted: true });
+    return this.users.findOne({
+      where: { id },
+      relations: { role: true },
+      withDeleted: true,
+    });
   }
 
   async create(data: {

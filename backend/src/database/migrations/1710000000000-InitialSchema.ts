@@ -32,8 +32,12 @@ export class InitialSchema1710000000000 implements MigrationInterface {
         CONSTRAINT "users_role_id_fkey" FOREIGN KEY ("role_id") REFERENCES "roles"("id") ON DELETE CASCADE ON UPDATE CASCADE
       )
     `);
-    await queryRunner.query('CREATE INDEX IF NOT EXISTS "users_role_id_idx" ON "users" ("role_id")');
-    await queryRunner.query('CREATE INDEX IF NOT EXISTS "users_email_idx" ON "users" ("email")');
+    await queryRunner.query(
+      'CREATE INDEX IF NOT EXISTS "users_role_id_idx" ON "users" ("role_id")',
+    );
+    await queryRunner.query(
+      'CREATE INDEX IF NOT EXISTS "users_email_idx" ON "users" ("email")',
+    );
     await queryRunner.query(`
       CREATE TABLE IF NOT EXISTS "spinner_amount" (
         "id" SERIAL NOT NULL,

@@ -1,4 +1,15 @@
-import { Column, CreateDateColumn, DeleteDateColumn, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import {
+  Column,
+  CreateDateColumn,
+  DeleteDateColumn,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  OneToMany,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from 'typeorm';
 import { Role } from './role.entity';
 import { Spinner } from './spinner.entity';
 import { SpinnerAmount } from './spinner-amount.entity';
@@ -19,6 +30,22 @@ export class User {
 
   @Column()
   password: string;
+
+  @Column({
+    name: 'reset_password_token',
+    type: 'varchar',
+    nullable: true,
+    unique: true,
+  })
+  resetPasswordToken?: string | null;
+
+  @Column({
+    name: 'reset_password_expires',
+    type: 'timestamp',
+    precision: 3,
+    nullable: true,
+  })
+  resetPasswordExpires?: Date | null;
 
   @Column({ name: 'phone_number', nullable: true })
   phoneNumber?: string;
