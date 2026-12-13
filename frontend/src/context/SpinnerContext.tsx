@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { useAuth } from './AuthContext';
 
 export interface Spinner {
   id: string;
@@ -42,17 +43,28 @@ interface SpinnerContextType {
 const SpinnerContext = createContext<SpinnerContextType | undefined>(undefined);
 
 export const SpinnerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { token, user } = useAuth();
   const [spinners, setSpinners] = useState<Spinner[]>([]);
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [spinnerColors, setSpinnerColors] = useState<any[]>([]);
 
   useEffect(() => {
+    if (!token) {
+      setSpinners([]);
+      setPurchases([]);
+      setSpinnerColors([]);
+      return;
+    }
     fetchSpinnerColors();
-  }, []);
+  }, [token]);
 
   const fetchSpinnerColors = async () => {
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/spinner-colors`);
+      const authToken = token || localStorage.getItem('token');
+      if (!authToken) return;
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/spinner-colors`, {
+        headers: { 'Authorization': `Bearer ${authToken}` },
+      });
       if (response.ok) {
         const data = await response.json();
         setSpinnerColors(data);
@@ -64,7 +76,11 @@ export const SpinnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const fetchSpinners = async () => {
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/spinners`);
+      const authToken = token || localStorage.getItem('token');
+      if (!authToken) return;
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/spinners`, {
+        headers: { 'Authorization': `Bearer ${authToken}` },
+      });
       if (response.ok) {
         const data = await response.json();
         const mappedSpinners = data.map((s: any) => {
@@ -196,7 +212,10 @@ export const SpinnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
       });
 
       if (response.ok) {
-        await fetchPurchases();
+        const roleSlug = user?.role?.slug;
+        if (roleSlug === 'admin' || roleSlug === 'super_admin') {
+          await fetchPurchases();
+        }
       }
     } catch (error) {
       console.error('Failed to add bulk purchase:', error);

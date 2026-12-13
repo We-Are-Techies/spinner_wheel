@@ -19,9 +19,9 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowe
     return <Navigate to="/" state={{ from: location }} replace />;
   }
 
-  if (allowedRoles && user?.role?.slug && !allowedRoles.includes(user.role.slug)) {
+  if (allowedRoles && (!user?.role?.slug || !allowedRoles.includes(user.role.slug))) {
     // User is authenticated but doesn't have the right role
-    if (user.role.slug === 'admin' || user.role.slug === 'super_admin') {
+    if (user?.role?.slug === 'admin' || user?.role?.slug === 'super_admin') {
       return <Navigate to="/admin-dashboard" replace />;
     }
     return <Navigate to="/spin-page" replace />;

@@ -18,7 +18,8 @@ export class SelectedSpinnerValueController {
   constructor(private readonly service: SelectedSpinnerValueService) {}
 
   @Post()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'super_admin')
   async create(@Body() body: any, @Request() req) {
     return this.service.create({
       ...body,
@@ -27,7 +28,8 @@ export class SelectedSpinnerValueController {
   }
 
   @Post('bulk')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('user', 'super_admin')
   async createBulk(@Body() body: { selections: any[] }, @Request() req) {
     return this.service.createMany(req.user.userId, body.selections);
   }
@@ -47,6 +49,8 @@ export class SelectedSpinnerValueController {
   }
 
   @Get(':spinnerId')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'super_admin')
   async findBySpinner(@Param('spinnerId', ParseIntPipe) spinnerId: number) {
     return this.service.findBySpinner(spinnerId);
   }

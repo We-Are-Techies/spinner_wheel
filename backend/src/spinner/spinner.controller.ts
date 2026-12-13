@@ -28,8 +28,8 @@ export class SpinnerController {
   }
 
   @Get()
+  @UseGuards(JwtAuthGuard)
   async findAll() {
-    console.log('GET /spinners reached');
     return this.spinnerService.findAll();
   }
 }

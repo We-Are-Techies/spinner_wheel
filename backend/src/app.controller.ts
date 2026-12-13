@@ -22,7 +22,7 @@ export class AppController {
 
   @Get('user-only')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('user')
+  @Roles('user', 'super_admin')
   getUserData(): string {
     return 'This is user-only data';
   }

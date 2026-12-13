@@ -3,7 +3,6 @@ import { Register } from './components/Register'
 import { ForgotPassword } from './components/ForgotPassword'
 import { ResetPassword } from './components/ResetPassword'
 import { Profile } from './components/Profile'
-import { ProtectedRoute as AuthProtectedRoute } from './components/ProtectedRoute'
 import { LoginForm } from './components/auth/LoginForm'
 import SpinPage from './pages/SpinPage'
 import AdminDashboard from './pages/admin/AdminDashboard'
@@ -29,13 +28,13 @@ function App() {
               <Route
                 path="/profile"
                 element={
-                  <AuthProtectedRoute>
+                  <DevProtectedRoute allowedRoles={['user', 'admin', 'super_admin']}>
                     <Profile />
-                  </AuthProtectedRoute>
+                  </DevProtectedRoute>
                 }
               />
               <Route path="/spin-page" element={
-                <DevProtectedRoute allowedRoles={['user']}>
+                <DevProtectedRoute allowedRoles={['user', 'super_admin']}>
                   <SpinPage />
                 </DevProtectedRoute>
               } />
@@ -54,6 +53,7 @@ function App() {
                   <UserManagement />
                 </DevProtectedRoute>
               } />
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </div>
         </Router>

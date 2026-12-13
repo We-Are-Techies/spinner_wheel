@@ -6,9 +6,6 @@ export async function seedUsers(dataSource: DataSource) {
   const roleRepository = dataSource.getRepository(Role);
   const userRepository = dataSource.getRepository(User);
   const userRole = await roleRepository.findOneByOrFail({ slug: 'user' });
-  const superAdminRole = await roleRepository.findOneByOrFail({
-    slug: 'super_admin',
-  });
   const password = await bcrypt.hash(
     process.env.SEED_USER_PASSWORD || 'Password@123',
     10,
@@ -21,14 +18,7 @@ export async function seedUsers(dataSource: DataSource) {
     roleId: userRole.id,
   }));
 
-  const superAdmin = {
-    name: 'Super Admin',
-    email: 'superadmin@gmail.com',
-    password,
-    phoneNumber: '555-0007',
-    roleId: superAdminRole.id,
-  };
-  const candidates = [...users, superAdmin];
+  const candidates = users;
   const existing = await userRepository.find({
     where: candidates.map(({ email }) => ({ email })),
     withDeleted: true,
