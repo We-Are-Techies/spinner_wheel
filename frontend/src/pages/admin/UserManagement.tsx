@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Calendar, Download, PieChart, Search, Trophy } from 'lucide-react';
-import * as XLSX from 'xlsx';
+import { Calendar, PieChart, Search, Trophy } from 'lucide-react';
 import { useSpinners } from '../../context/useSpinners';
 import type { Purchase } from '../../context/spinnerTypes';
 import { Sidebar } from '../../components/layout/Sidebar';
@@ -91,23 +90,6 @@ export const UserManagement: React.FC = () => {
     return [...groups.values()];
   }, [filteredPurchases]);
 
-  const exportReport = () => {
-    const dataToExport = purchases.map((purchase) => ({
-      User: purchase.userEmail,
-      UserId: purchase.userId,
-      Spinner: purchase.spinnerName,
-      SelectedColor: purchase.selectedColorName,
-      Amount: purchase.amount,
-      WinningColor: purchase.winningColorName,
-      Result: purchase.isWinningResult ? 'Won' : 'Lost',
-      Date: purchase.timestamp,
-    }));
-    const worksheet = XLSX.utils.json_to_sheet(dataToExport);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Purchases');
-    XLSX.writeFile(workbook, 'purchase_report.xlsx');
-  };
-
   if (isLoading) {
     return (
       <div className="min-h-screen bg-[#0b0c10] flex text-foreground">
@@ -127,22 +109,13 @@ export const UserManagement: React.FC = () => {
         <Navbar />
 
         <div className="p-8 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-          <div className="flex justify-between items-end">
-            <div>
-              <h2 className="text-3xl font-bold text-white tracking-tight">
-                Spin Purchase Analytics
-              </h2>
-              <p className="text-gray-500 mt-1">
-                Detailed breakdown of spinner purchases and user selections.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={exportReport}
-              className="flex items-center gap-2 bg-white/5 border border-white/10 px-4 py-2 rounded-xl text-sm text-gray-400 hover:text-white transition-all"
-            >
-              <Download className="w-4 h-4" /> Export Report
-            </button>
+          <div>
+            <h2 className="text-3xl font-bold text-white tracking-tight">
+              Spin Purchase Analytics
+            </h2>
+            <p className="text-gray-500 mt-1">
+              Detailed breakdown of spinner purchases and user selections.
+            </p>
           </div>
 
           {loadError && (

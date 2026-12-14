@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ChevronLeft,
   ChevronRight,
@@ -67,6 +68,61 @@ const isValidDateOnly = (value: string): boolean => {
 const isValidTimeOnly = (value: string): boolean =>
   /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 
+interface TimeParts12h {
+  hour: string;
+  minute: string;
+  period: 'AM' | 'PM';
+}
+
+const EMPTY_TIME_PARTS: TimeParts12h = {
+  hour: '',
+  minute: '',
+  period: 'AM',
+};
+
+const HOUR_OPTIONS = Array.from({ length: 12 }, (_, index) =>
+  String(index + 1).padStart(2, '0'),
+);
+const MINUTE_OPTIONS = Array.from({ length: 60 }, (_, index) =>
+  String(index).padStart(2, '0'),
+);
+
+const padTwo = (value: number): string => String(value).padStart(2, '0');
+
+const parseStoredTime = (value: string | null | undefined): TimeParts12h => {
+  if (!value) return { ...EMPTY_TIME_PARTS };
+  const match = /^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/.exec(value);
+  if (!match) return { ...EMPTY_TIME_PARTS };
+
+  const hour24 = Number(match[1]);
+  return {
+    hour: padTwo(hour24 % 12 === 0 ? 12 : hour24 % 12),
+    minute: match[2],
+    period: hour24 >= 12 ? 'PM' : 'AM',
+  };
+};
+
+const timePartsTo24h = (parts: TimeParts12h): string => {
+  if (!parts.hour || !parts.minute) return '';
+
+  const hour = Number(parts.hour);
+  const hour24 =
+    parts.period === 'AM'
+      ? hour === 12
+        ? 0
+        : hour
+      : hour === 12
+        ? 12
+        : hour + 12;
+
+  return `${padTwo(hour24)}:${parts.minute}`;
+};
+
+const toTimeInputValue = (value: string | null): string =>
+  timePartsTo24h(parseStoredTime(value));
+
+const toDatabaseTime = (value: string): string => (value ? `${value}:00` : '');
+
 const buildCreateForm = (colors: SpinnerColor[]): SpinnerFormState => ({
   spinnerName: '',
   totalAmount: '',
@@ -87,8 +143,8 @@ const buildEditForm = (spinner: Spinner): SpinnerFormState => ({
   totalAmount: spinner.totalAmount === null ? '' : String(spinner.totalAmount),
   startDate: spinner.startDate ?? '',
   endDate: spinner.endDate ?? '',
-  startTime: spinner.startTime?.slice(0, 5) ?? '',
-  endTime: spinner.endTime?.slice(0, 5) ?? '',
+  startTime: toTimeInputValue(spinner.startTime),
+  endTime: toTimeInputValue(spinner.endTime),
   activeStatus: spinner.activeStatus,
   assignments: [...spinner.colorAssignments]
     .sort((a, b) => a.position - b.position)
@@ -117,7 +173,7 @@ const validateForm = (form: SpinnerFormState): string => {
     return 'Start date must not be after end date.';
   }
   if (!isValidTimeOnly(form.startTime) || !isValidTimeOnly(form.endTime)) {
-    return 'Start and end times are required (HH:mm).';
+    return 'Start and end times are required.';
   }
   if (form.startDate === form.endDate && form.startTime > form.endTime) {
     return 'Start time must not be after end time on the same day.';
@@ -159,6 +215,100 @@ const inputClassName =
   'w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-primary transition-all';
 const labelClassName =
   'block text-[10px] text-gray-500 uppercase font-black tracking-widest mb-1.5';
+
+const timeSelectClassName =
+  'cursor-pointer appearance-none bg-transparent py-2 text-center text-sm text-white focus:outline-none';
+const timeOptionClassName = 'bg-gray-900 text-white';
+
+interface TimePicker12hProps {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}
+
+const TimePicker12h: React.FC<TimePicker12hProps> = ({
+  id,
+  label,
+  value,
+  onChange,
+}) => {
+  const [parts, setParts] = useState<TimeParts12h>(() =>
+    parseStoredTime(value),
+  );
+
+  const updatePart = (patch: Partial<TimeParts12h>) => {
+    const next = { ...parts, ...patch };
+    setParts(next);
+    const nextValue = timePartsTo24h(next);
+    if (nextValue) {
+      onChange(nextValue);
+    }
+  };
+
+  return (
+    <div>
+      <label htmlFor={`${id}-hour`} className={labelClassName}>
+        {label}
+      </label>
+      <div className="flex items-center rounded-lg border border-white/10 bg-white/5 px-1 transition-all focus-within:border-primary">
+        <select
+          id={`${id}-hour`}
+          aria-label={`${label} hour`}
+          value={parts.hour}
+          onChange={(event) => updatePart({ hour: event.target.value })}
+          className={`${timeSelectClassName} min-w-0 flex-1`}
+        >
+          <option value="" disabled className={timeOptionClassName}>
+            HH
+          </option>
+          {HOUR_OPTIONS.map((hour) => (
+            <option key={hour} value={hour} className={timeOptionClassName}>
+              {hour}
+            </option>
+          ))}
+        </select>
+        <span aria-hidden="true" className="text-gray-500">
+          :
+        </span>
+        <select
+          aria-label={`${label} minute`}
+          value={parts.minute}
+          onChange={(event) => updatePart({ minute: event.target.value })}
+          className={`${timeSelectClassName} min-w-0 flex-1`}
+        >
+          <option value="" disabled className={timeOptionClassName}>
+            MM
+          </option>
+          {MINUTE_OPTIONS.map((minute) => (
+            <option key={minute} value={minute} className={timeOptionClassName}>
+              {minute}
+            </option>
+          ))}
+        </select>
+        <span
+          aria-hidden="true"
+          className="mx-1 h-5 w-px shrink-0 bg-white/10"
+        />
+        <select
+          aria-label={`${label} AM or PM`}
+          value={parts.period}
+          onChange={(event) =>
+            updatePart({ period: event.target.value as 'AM' | 'PM' })
+          }
+          className={`${timeSelectClassName} w-[4.25rem] shrink-0 font-semibold`}
+        >
+          <option value="AM" className={timeOptionClassName}>
+            AM
+          </option>
+          <option value="PM" className={timeOptionClassName}>
+            PM
+          </option>
+        </select>
+      </div>
+    </div>
+  );
+};
 
 export const SpinnerManagement: React.FC = () => {
   const {
@@ -267,6 +417,15 @@ export const SpinnerManagement: React.FC = () => {
     setFormError('');
   };
 
+  useEffect(() => {
+    if (!isModalOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isModalOpen]);
+
   const updateRow = (
     index: number,
     patch: Partial<AssignmentFormRow>,
@@ -322,8 +481,8 @@ export const SpinnerManagement: React.FC = () => {
           totalAmount,
           startDate: form.startDate,
           endDate: form.endDate,
-          startTime: form.startTime,
-          endTime: form.endTime,
+          startTime: toDatabaseTime(form.startTime),
+          endTime: toDatabaseTime(form.endTime),
           activeStatus: form.activeStatus,
           colorAssignments,
         });
@@ -333,8 +492,8 @@ export const SpinnerManagement: React.FC = () => {
           totalAmount,
           startDate: form.startDate,
           endDate: form.endDate,
-          startTime: form.startTime,
-          endTime: form.endTime,
+          startTime: toDatabaseTime(form.startTime),
+          endTime: toDatabaseTime(form.endTime),
           activeStatus: form.activeStatus,
           colorAssignments,
         });
@@ -411,12 +570,20 @@ export const SpinnerManagement: React.FC = () => {
             </div>
           )}
 
-          {isModalOpen && form && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-              <div className="bg-gray-900 border border-white/10 rounded-2xl p-6 w-full max-w-5xl max-h-[90vh] overflow-y-auto shadow-2xl">
-                <div className="flex items-start justify-between gap-4 mb-4">
+          {isModalOpen && form && createPortal(
+            <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black/70 p-4 backdrop-blur-sm sm:p-6">
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="spinner-modal-title"
+                className="flex max-h-[calc(100dvh-2rem)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-gray-900 shadow-2xl sm:max-h-[calc(100dvh-3rem)]"
+              >
+                <div className="flex shrink-0 items-start justify-between gap-4 border-b border-white/10 px-6 py-4">
                   <div>
-                    <h3 className="text-xl font-bold text-white">
+                    <h3
+                      id="spinner-modal-title"
+                      className="text-xl font-bold text-white"
+                    >
                       {editingSpinner ? 'Edit Spinner' : 'Create New Spinner'}
                     </h3>
                     <p className="text-xs text-gray-500 mt-0.5">
@@ -434,18 +601,18 @@ export const SpinnerManagement: React.FC = () => {
                   </button>
                 </div>
 
-                {spinnerColors.length < ASSIGNMENT_COUNT && (
-                  <div className="mb-4 rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-4 py-2.5 text-xs text-yellow-300">
-                    Master colors are still loading or fewer than{' '}
-                    {ASSIGNMENT_COUNT} colors are available. Wait for the
-                    color list to load before saving.
-                  </div>
-                )}
-
                 <form
                   onSubmit={(event) => void handleSubmit(event)}
-                  className="space-y-4"
+                  className="flex min-h-0 flex-1 flex-col"
                 >
+                  <div className="min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-6 py-4">
+                    {spinnerColors.length < ASSIGNMENT_COUNT && (
+                      <div className="rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-4 py-2.5 text-xs text-yellow-300">
+                        Master colors are still loading or fewer than{' '}
+                        {ASSIGNMENT_COUNT} colors are available. Wait for the
+                        color list to load before saving.
+                      </div>
+                    )}
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     <div>
                       <label htmlFor="spinner-name" className={labelClassName}>
@@ -516,40 +683,20 @@ export const SpinnerManagement: React.FC = () => {
                       />
                     </div>
                     <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label
-                          htmlFor="spinner-start-time"
-                          className={labelClassName}
-                        >
-                          Start Time
-                        </label>
-                        <input
-                          id="spinner-start-time"
-                          type="time"
-                          value={form.startTime}
-                          onChange={(e) =>
-                            setForm({ ...form, startTime: e.target.value })
-                          }
-                          className={inputClassName}
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="spinner-end-time"
-                          className={labelClassName}
-                        >
-                          End Time
-                        </label>
-                        <input
-                          id="spinner-end-time"
-                          type="time"
-                          value={form.endTime}
-                          onChange={(e) =>
-                            setForm({ ...form, endTime: e.target.value })
-                          }
-                          className={inputClassName}
-                        />
-                      </div>
+                      <TimePicker12h
+                        id="spinner-start-time"
+                        label="Start Time"
+                        value={form.startTime}
+                        onChange={(startTime) =>
+                          setForm({ ...form, startTime })
+                        }
+                      />
+                      <TimePicker12h
+                        id="spinner-end-time"
+                        label="End Time"
+                        value={form.endTime}
+                        onChange={(endTime) => setForm({ ...form, endTime })}
+                      />
                     </div>
                   </div>
 
@@ -689,16 +836,17 @@ export const SpinnerManagement: React.FC = () => {
                     </div>
                   </div>
 
-                  {formError && (
-                    <div
-                      role="alert"
-                      className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm text-red-300"
-                    >
-                      {formError}
-                    </div>
-                  )}
+                    {formError && (
+                      <div
+                        role="alert"
+                        className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm text-red-300"
+                      >
+                        {formError}
+                      </div>
+                    )}
+                  </div>
 
-                  <div className="flex gap-3 pt-1">
+                  <div className="flex shrink-0 gap-3 border-t border-white/10 bg-gray-900 px-6 py-4">
                     <Button
                       type="button"
                       variant="secondary"
@@ -720,7 +868,8 @@ export const SpinnerManagement: React.FC = () => {
                   </div>
                 </form>
               </div>
-            </div>
+            </div>,
+            document.body,
           )}
 
           <div className="bg-gray-900/50 backdrop-blur-xl rounded-3xl border border-white/5 overflow-hidden">

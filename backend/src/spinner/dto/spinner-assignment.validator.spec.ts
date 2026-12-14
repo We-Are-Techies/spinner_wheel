@@ -87,6 +87,17 @@ describe('spinner assignment validator', () => {
     ).toEqual([]);
   });
 
+  it('accepts times with seconds', () => {
+    expect(
+      validateSpinnerSchedule(
+        '2026-01-01',
+        '2026-01-01',
+        '09:30:00',
+        '18:00:00',
+      ),
+    ).toEqual([]);
+  });
+
   it('rejects an inverted time range on the same day', () => {
     expect(
       validateSpinnerSchedule('2026-01-01', '2026-01-01', '18:00', '09:00'),
@@ -98,7 +109,7 @@ describe('spinner assignment validator', () => {
   it('rejects malformed times and times without their date', () => {
     expect(
       validateSpinnerSchedule('2026-01-01', '2026-01-02', '9:00', '17:00'),
-    ).toContain('startTime must be a valid time in HH:mm format');
+    ).toContain('startTime must be a valid time in HH:mm or HH:mm:ss format');
     expect(
       validateSpinnerSchedule(null, '2026-01-02', '09:00', '17:00'),
     ).toContain('startTime requires a startDate');

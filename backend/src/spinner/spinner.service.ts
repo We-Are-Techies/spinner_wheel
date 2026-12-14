@@ -88,8 +88,8 @@ export class SpinnerService {
         totalAmount: createSpinnerDto.totalAmount,
         startDate: createSpinnerDto.startDate,
         endDate: createSpinnerDto.endDate,
-        startTime: this.normalizeTime(createSpinnerDto.startTime),
-        endTime: this.normalizeTime(createSpinnerDto.endTime),
+        startTime: this.toDatabaseTime(createSpinnerDto.startTime),
+        endTime: this.toDatabaseTime(createSpinnerDto.endTime),
         userId: creatorId,
         activeStatus: createSpinnerDto.activeStatus ?? true,
       });
@@ -221,10 +221,10 @@ export class SpinnerService {
       if (
         normalizedStartTime !== this.normalizeTime(currentSpinner.startTime)
       ) {
-        updates.startTime = normalizedStartTime;
+        updates.startTime = this.toDatabaseTime(normalizedStartTime);
       }
       if (normalizedEndTime !== this.normalizeTime(currentSpinner.endTime)) {
-        updates.endTime = normalizedEndTime;
+        updates.endTime = this.toDatabaseTime(normalizedEndTime);
       }
       if (
         updateSpinnerDto.activeStatus !== undefined &&
@@ -375,6 +375,14 @@ export class SpinnerService {
       return null;
     }
     return value.slice(0, 5);
+  }
+
+  private toDatabaseTime(value?: string | null): string | null {
+    if (!value) {
+      return null;
+    }
+    const normalized = value.slice(0, 8);
+    return normalized.length === 5 ? `${normalized}:00` : normalized;
   }
 
   private assertValidAssignments(

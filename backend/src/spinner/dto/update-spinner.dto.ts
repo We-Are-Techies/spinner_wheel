@@ -48,14 +48,14 @@ export class UpdateSpinnerDto {
 
   @IsString()
   @Matches(SPINNER_TIME_PATTERN, {
-    message: 'startTime must use HH:mm format',
+    message: 'startTime must use HH:mm or HH:mm:ss format',
   })
   @IsOptional()
   startTime?: string;
 
   @IsString()
   @Matches(SPINNER_TIME_PATTERN, {
-    message: 'endTime must use HH:mm format',
+    message: 'endTime must use HH:mm or HH:mm:ss format',
   })
   @IsOptional()
   endTime?: string;

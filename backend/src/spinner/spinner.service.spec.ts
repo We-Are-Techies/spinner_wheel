@@ -186,8 +186,8 @@ describe('SpinnerService', () => {
         totalAmount: 70,
         startDate: '2026-01-01',
         endDate: '2026-12-31',
-        startTime: '09:00',
-        endTime: '17:00',
+        startTime: '09:00:00',
+        endTime: '17:00:00',
         userId: 5,
         activeStatus: true,
       }),
@@ -347,8 +347,8 @@ describe('SpinnerService', () => {
     });
 
     expect(spinnerRepository.update).toHaveBeenCalledWith(42, {
-      startTime: '10:30',
-      endTime: '20:45',
+      startTime: '10:30:00',
+      endTime: '20:45:00',
     });
     expect(result.startTime).toBe('10:30');
     expect(result.endTime).toBe('20:45');

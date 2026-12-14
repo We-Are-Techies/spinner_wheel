@@ -7,7 +7,7 @@ import {
 } from 'class-validator';
 
 export const SPINNER_COLOR_COUNT = 7;
-export const SPINNER_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const SPINNER_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
 
 interface SpinnerAssignmentInput {
   colorId?: unknown;
@@ -23,6 +23,11 @@ export const toMinorUnits = (value: number): number => Math.round(value * 100);
 
 const isStrictTimeOnly = (value: string): boolean => {
   return SPINNER_TIME_PATTERN.test(value);
+};
+
+const withSeconds = (value: string): string => {
+  const [hours, minutes, seconds = '00'] = value.split(':');
+  return `${hours}:${minutes}:${seconds}`;
 };
 
 const isStrictDateOnly = (value: string): boolean => {
@@ -83,9 +88,9 @@ export function validateSpinnerSchedule(
 
   if (startTime !== undefined && startTime !== null) {
     if (typeof startTime !== 'string' || !isStrictTimeOnly(startTime)) {
-      errors.push('startTime must be a valid time in HH:mm format');
+      errors.push('startTime must be a valid time in HH:mm or HH:mm:ss format');
     } else {
-      startTimeValue = startTime;
+      startTimeValue = withSeconds(startTime);
     }
     if (startDate === undefined || startDate === null) {
       errors.push('startTime requires a startDate');
@@ -94,9 +99,9 @@ export function validateSpinnerSchedule(
 
   if (endTime !== undefined && endTime !== null) {
     if (typeof endTime !== 'string' || !isStrictTimeOnly(endTime)) {
-      errors.push('endTime must be a valid time in HH:mm format');
+      errors.push('endTime must be a valid time in HH:mm or HH:mm:ss format');
     } else {
-      endTimeValue = endTime;
+      endTimeValue = withSeconds(endTime);
     }
     if (endDate === undefined || endDate === null) {
       errors.push('endTime requires an endDate');
