@@ -7,6 +7,7 @@ import {
 } from 'class-validator';
 
 export const SPINNER_COLOR_COUNT = 7;
+export const SPINNER_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 interface SpinnerAssignmentInput {
   colorId?: unknown;
@@ -19,6 +20,10 @@ const hasAtMostTwoDecimalPlaces = (value: number): boolean =>
   Math.abs(Math.round(value * 100) - value * 100) < 1e-6;
 
 export const toMinorUnits = (value: number): number => Math.round(value * 100);
+
+const isStrictTimeOnly = (value: string): boolean => {
+  return SPINNER_TIME_PATTERN.test(value);
+};
 
 const isStrictDateOnly = (value: string): boolean => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -64,6 +69,62 @@ export function validateSpinnerDateRange(
   }
 
   return errors;
+}
+
+export function validateSpinnerSchedule(
+  startDate: unknown,
+  endDate: unknown,
+  startTime: unknown,
+  endTime: unknown,
+): string[] {
+  const errors = validateSpinnerDateRange(startDate, endDate);
+  let startTimeValue: string | undefined;
+  let endTimeValue: string | undefined;
+
+  if (startTime !== undefined && startTime !== null) {
+    if (typeof startTime !== 'string' || !isStrictTimeOnly(startTime)) {
+      errors.push('startTime must be a valid time in HH:mm format');
+    } else {
+      startTimeValue = startTime;
+    }
+    if (startDate === undefined || startDate === null) {
+      errors.push('startTime requires a startDate');
+    }
+  }
+
+  if (endTime !== undefined && endTime !== null) {
+    if (typeof endTime !== 'string' || !isStrictTimeOnly(endTime)) {
+      errors.push('endTime must be a valid time in HH:mm format');
+    } else {
+      endTimeValue = endTime;
+    }
+    if (endDate === undefined || endDate === null) {
+      errors.push('endTime requires an endDate');
+    }
+  }
+
+  const hasStartTime = startTime !== undefined && startTime !== null;
+  const hasEndTime = endTime !== undefined && endTime !== null;
+  if (hasStartTime !== hasEndTime) {
+    errors.push('startTime and endTime must be provided together');
+  }
+
+  if (
+    typeof startDate === 'string' &&
+    typeof endDate === 'string' &&
+    isStrictDateOnly(startDate) &&
+    isStrictDateOnly(endDate) &&
+    startDate === endDate &&
+    startTimeValue !== undefined &&
+    endTimeValue !== undefined &&
+    startTimeValue > endTimeValue
+  ) {
+    errors.push(
+      'startTime must not be after endTime when startDate and endDate are the same',
+    );
+  }
+
+  return Array.from(new Set(errors));
 }
 
 export function validateSpinnerAssignmentSet(

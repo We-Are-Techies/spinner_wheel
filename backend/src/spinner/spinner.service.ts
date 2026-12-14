@@ -15,7 +15,7 @@ import { UpdateSpinnerDto } from './dto/update-spinner.dto';
 import { SpinnerColorAssignmentDto } from './dto/spinner-color-assignment.dto';
 import {
   validateSpinnerAssignmentSet,
-  validateSpinnerDateRange,
+  validateSpinnerSchedule,
 } from './dto/spinner-assignment.validator';
 
 interface SafeColor {
@@ -43,6 +43,8 @@ export interface PublicSpinner {
   totalAmount: number | null;
   startDate: string | null;
   endDate: string | null;
+  startTime: string | null;
+  endTime: string | null;
   activeStatus: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -66,7 +68,12 @@ export class SpinnerService {
     creatorId: number,
   ): Promise<AdminSpinner> {
     const spinnerName = this.requireName(createSpinnerDto.spinnerName);
-    this.assertValidDates(createSpinnerDto.startDate, createSpinnerDto.endDate);
+    this.assertValidSchedule(
+      createSpinnerDto.startDate,
+      createSpinnerDto.endDate,
+      createSpinnerDto.startTime,
+      createSpinnerDto.endTime,
+    );
     this.assertValidAssignments(
       createSpinnerDto.colorAssignments,
       createSpinnerDto.totalAmount,
@@ -81,6 +88,8 @@ export class SpinnerService {
         totalAmount: createSpinnerDto.totalAmount,
         startDate: createSpinnerDto.startDate,
         endDate: createSpinnerDto.endDate,
+        startTime: this.normalizeTime(createSpinnerDto.startTime),
+        endTime: this.normalizeTime(createSpinnerDto.endTime),
         userId: creatorId,
         activeStatus: createSpinnerDto.activeStatus ?? true,
       });
@@ -158,7 +167,15 @@ export class SpinnerService {
         updateSpinnerDto.endDate !== undefined
           ? updateSpinnerDto.endDate
           : (currentSpinner.endDate ?? null);
-      this.assertValidDates(startDate, endDate);
+      const startTime =
+        updateSpinnerDto.startTime !== undefined
+          ? updateSpinnerDto.startTime
+          : this.normalizeTime(currentSpinner.startTime);
+      const endTime =
+        updateSpinnerDto.endTime !== undefined
+          ? updateSpinnerDto.endTime
+          : this.normalizeTime(currentSpinner.endTime);
+      this.assertValidSchedule(startDate, endDate, startTime, endTime);
 
       let targetTotalAmount = currentSpinner.totalAmount ?? null;
       if (updateSpinnerDto.totalAmount !== undefined) {
@@ -198,6 +215,16 @@ export class SpinnerService {
       }
       if (endDate !== (currentSpinner.endDate ?? null)) {
         updates.endDate = endDate;
+      }
+      const normalizedStartTime = this.normalizeTime(startTime);
+      const normalizedEndTime = this.normalizeTime(endTime);
+      if (
+        normalizedStartTime !== this.normalizeTime(currentSpinner.startTime)
+      ) {
+        updates.startTime = normalizedStartTime;
+      }
+      if (normalizedEndTime !== this.normalizeTime(currentSpinner.endTime)) {
+        updates.endTime = normalizedEndTime;
       }
       if (
         updateSpinnerDto.activeStatus !== undefined &&
@@ -326,11 +353,28 @@ export class SpinnerService {
     }
   }
 
-  private assertValidDates(startDate?: unknown, endDate?: unknown): void {
-    const errors = validateSpinnerDateRange(startDate, endDate);
+  private assertValidSchedule(
+    startDate?: unknown,
+    endDate?: unknown,
+    startTime?: unknown,
+    endTime?: unknown,
+  ): void {
+    const errors = validateSpinnerSchedule(
+      startDate,
+      endDate,
+      startTime,
+      endTime,
+    );
     if (errors.length > 0) {
       throw new BadRequestException(errors);
     }
+  }
+
+  private normalizeTime(value?: string | null): string | null {
+    if (!value) {
+      return null;
+    }
+    return value.slice(0, 5);
   }
 
   private assertValidAssignments(
@@ -384,6 +428,8 @@ export class SpinnerService {
       totalAmount: spinner.totalAmount ?? null,
       startDate: spinner.startDate ?? null,
       endDate: spinner.endDate ?? null,
+      startTime: this.normalizeTime(spinner.startTime),
+      endTime: this.normalizeTime(spinner.endTime),
       activeStatus: spinner.activeStatus,
       createdAt: spinner.createdAt,
       updatedAt: spinner.updatedAt,

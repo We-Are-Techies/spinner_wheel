@@ -25,6 +25,10 @@ import { decimalTransformer } from './decimal.transformer';
   'spinners_date_range_check',
   '"start_date" IS NULL OR "end_date" IS NULL OR "start_date" <= "end_date"',
 )
+@Check(
+  'spinners_datetime_range_check',
+  '"start_date" IS NULL OR "end_date" IS NULL OR "start_date" < "end_date" OR ("start_date" = "end_date" AND ("start_time" IS NULL OR "end_time" IS NULL OR "start_time" <= "end_time"))',
+)
 export class Spinner {
   @PrimaryGeneratedColumn()
   id: number;
@@ -53,6 +57,12 @@ export class Spinner {
 
   @Column({ name: 'end_date', type: 'date', nullable: true })
   endDate?: string | null;
+
+  @Column({ name: 'start_time', type: 'time', nullable: true })
+  startTime?: string | null;
+
+  @Column({ name: 'end_time', type: 'time', nullable: true })
+  endTime?: string | null;
 
   @Column({ name: 'user_id', nullable: true })
   userId?: number;

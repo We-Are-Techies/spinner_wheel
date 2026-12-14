@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
-  Download,
   Pencil,
   Plus,
   RefreshCcw,
@@ -11,7 +10,6 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
 import { useSpinners } from '../../context/useSpinners';
 import type { Spinner, SpinnerColor } from '../../context/spinnerTypes';
 import { Sidebar } from '../../components/layout/Sidebar';
@@ -34,6 +32,8 @@ interface SpinnerFormState {
   totalAmount: string;
   startDate: string;
   endDate: string;
+  startTime: string;
+  endTime: string;
   activeStatus: boolean;
   assignments: AssignmentFormRow[];
 }
@@ -64,11 +64,16 @@ const isValidDateOnly = (value: string): boolean => {
   );
 };
 
+const isValidTimeOnly = (value: string): boolean =>
+  /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+
 const buildCreateForm = (colors: SpinnerColor[]): SpinnerFormState => ({
   spinnerName: '',
   totalAmount: '',
   startDate: '',
   endDate: '',
+  startTime: '',
+  endTime: '',
   activeStatus: true,
   assignments: colors.slice(0, ASSIGNMENT_COUNT).map((color, index) => ({
     colorId: color.id,
@@ -82,6 +87,8 @@ const buildEditForm = (spinner: Spinner): SpinnerFormState => ({
   totalAmount: spinner.totalAmount === null ? '' : String(spinner.totalAmount),
   startDate: spinner.startDate ?? '',
   endDate: spinner.endDate ?? '',
+  startTime: spinner.startTime?.slice(0, 5) ?? '',
+  endTime: spinner.endTime?.slice(0, 5) ?? '',
   activeStatus: spinner.activeStatus,
   assignments: [...spinner.colorAssignments]
     .sort((a, b) => a.position - b.position)
@@ -108,6 +115,12 @@ const validateForm = (form: SpinnerFormState): string => {
   }
   if (form.startDate > form.endDate) {
     return 'Start date must not be after end date.';
+  }
+  if (!isValidTimeOnly(form.startTime) || !isValidTimeOnly(form.endTime)) {
+    return 'Start and end times are required (HH:mm).';
+  }
+  if (form.startDate === form.endDate && form.startTime > form.endTime) {
+    return 'Start time must not be after end time on the same day.';
   }
 
   if (form.assignments.length !== ASSIGNMENT_COUNT) {
@@ -143,9 +156,9 @@ const validateForm = (form: SpinnerFormState): string => {
 };
 
 const inputClassName =
-  'w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary transition-all';
+  'w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-primary transition-all';
 const labelClassName =
-  'block text-[10px] text-gray-500 uppercase font-black tracking-widest mb-2';
+  'block text-[10px] text-gray-500 uppercase font-black tracking-widest mb-1.5';
 
 export const SpinnerManagement: React.FC = () => {
   const {
@@ -204,10 +217,8 @@ export const SpinnerManagement: React.FC = () => {
   const filteredSpinners = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
     if (!term) return spinners;
-    return spinners.filter(
-      (spinner) =>
-        spinner.spinnerName.toLowerCase().includes(term) ||
-        String(spinner.id).includes(term),
+    return spinners.filter((spinner) =>
+      spinner.spinnerName.toLowerCase().includes(term),
     );
   }, [spinners, searchTerm]);
 
@@ -234,27 +245,6 @@ export const SpinnerManagement: React.FC = () => {
 
   const totalMinor =
     form !== null ? parseMoney(form.totalAmount) : null;
-
-  const exportToExcel = () => {
-    const dataToExport = spinners.map((spinner) => {
-      const winner = winningAssignment(spinner);
-      return {
-        ID: spinner.id,
-        Name: spinner.spinnerName,
-        TotalAmount: spinner.totalAmount ?? '',
-        StartDate: spinner.startDate ?? '',
-        EndDate: spinner.endDate ?? '',
-        Status: spinner.activeStatus ? 'Active' : 'Inactive',
-        Segments: spinner.colorAssignments.length,
-        WinningColor: winner?.color?.colorName ?? '',
-      };
-    });
-
-    const worksheet = XLSX.utils.json_to_sheet(dataToExport);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Spinners');
-    XLSX.writeFile(workbook, 'spinners_list.xlsx');
-  };
 
   const openCreateModal = () => {
     setEditingSpinner(null);
@@ -292,6 +282,19 @@ export const SpinnerManagement: React.FC = () => {
     });
   };
 
+  const setWinningRow = (index: number) => {
+    setForm((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        assignments: prev.assignments.map((row, rowIndex) => ({
+          ...row,
+          isWinningColor: rowIndex === index,
+        })),
+      };
+    });
+  };
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!form) return;
@@ -319,6 +322,8 @@ export const SpinnerManagement: React.FC = () => {
           totalAmount,
           startDate: form.startDate,
           endDate: form.endDate,
+          startTime: form.startTime,
+          endTime: form.endTime,
           activeStatus: form.activeStatus,
           colorAssignments,
         });
@@ -328,6 +333,8 @@ export const SpinnerManagement: React.FC = () => {
           totalAmount,
           startDate: form.startDate,
           endDate: form.endDate,
+          startTime: form.startTime,
+          endTime: form.endTime,
           activeStatus: form.activeStatus,
           colorAssignments,
         });
@@ -406,11 +413,17 @@ export const SpinnerManagement: React.FC = () => {
 
           {isModalOpen && form && (
             <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-              <div className="bg-gray-900 border border-white/10 rounded-[2rem] p-8 w-full max-w-2xl max-h-[92vh] overflow-y-auto shadow-2xl">
-                <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-2xl font-bold text-white">
-                    {editingSpinner ? 'Edit Spinner' : 'Create New Spinner'}
-                  </h3>
+              <div className="bg-gray-900 border border-white/10 rounded-2xl p-6 w-full max-w-5xl max-h-[90vh] overflow-y-auto shadow-2xl">
+                <div className="flex items-start justify-between gap-4 mb-4">
+                  <div>
+                    <h3 className="text-xl font-bold text-white">
+                      {editingSpinner ? 'Edit Spinner' : 'Create New Spinner'}
+                    </h3>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      Seven segments, one winning color, and amounts that add
+                      up to the total.
+                    </p>
+                  </div>
                   <button
                     type="button"
                     aria-label="Close"
@@ -422,31 +435,69 @@ export const SpinnerManagement: React.FC = () => {
                 </div>
 
                 {spinnerColors.length < ASSIGNMENT_COUNT && (
-                  <div className="mb-5 rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-sm text-yellow-300">
+                  <div className="mb-4 rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-4 py-2.5 text-xs text-yellow-300">
                     Master colors are still loading or fewer than{' '}
                     {ASSIGNMENT_COUNT} colors are available. Wait for the
                     color list to load before saving.
                   </div>
                 )}
 
-                <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
-                  <div>
-                    <label htmlFor="spinner-name" className={labelClassName}>
-                      Spinner Name
-                    </label>
-                    <input
-                      id="spinner-name"
-                      type="text"
-                      value={form.spinnerName}
-                      onChange={(e) =>
-                        setForm({ ...form, spinnerName: e.target.value })
-                      }
-                      className={inputClassName}
-                      placeholder="e.g. Mega Wheel"
-                    />
+                <form
+                  onSubmit={(event) => void handleSubmit(event)}
+                  className="space-y-4"
+                >
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div>
+                      <label htmlFor="spinner-name" className={labelClassName}>
+                        Spinner Name
+                      </label>
+                      <input
+                        id="spinner-name"
+                        type="text"
+                        value={form.spinnerName}
+                        onChange={(e) =>
+                          setForm({ ...form, spinnerName: e.target.value })
+                        }
+                        className={inputClassName}
+                        placeholder="e.g. Mega Wheel"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label
+                          htmlFor="spinner-start"
+                          className={labelClassName}
+                        >
+                          Start Date
+                        </label>
+                        <input
+                          id="spinner-start"
+                          type="date"
+                          value={form.startDate}
+                          onChange={(e) =>
+                            setForm({ ...form, startDate: e.target.value })
+                          }
+                          className={inputClassName}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="spinner-end" className={labelClassName}>
+                          End Date
+                        </label>
+                        <input
+                          id="spinner-end"
+                          type="date"
+                          value={form.endDate}
+                          onChange={(e) =>
+                            setForm({ ...form, endDate: e.target.value })
+                          }
+                          className={inputClassName}
+                        />
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     <div>
                       <label htmlFor="spinner-total" className={labelClassName}>
                         Total Amount
@@ -464,37 +515,45 @@ export const SpinnerManagement: React.FC = () => {
                         placeholder="100"
                       />
                     </div>
-                    <div>
-                      <label htmlFor="spinner-start" className={labelClassName}>
-                        Start Date
-                      </label>
-                      <input
-                        id="spinner-start"
-                        type="date"
-                        value={form.startDate}
-                        onChange={(e) =>
-                          setForm({ ...form, startDate: e.target.value })
-                        }
-                        className={inputClassName}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="spinner-end" className={labelClassName}>
-                        End Date
-                      </label>
-                      <input
-                        id="spinner-end"
-                        type="date"
-                        value={form.endDate}
-                        onChange={(e) =>
-                          setForm({ ...form, endDate: e.target.value })
-                        }
-                        className={inputClassName}
-                      />
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label
+                          htmlFor="spinner-start-time"
+                          className={labelClassName}
+                        >
+                          Start Time
+                        </label>
+                        <input
+                          id="spinner-start-time"
+                          type="time"
+                          value={form.startTime}
+                          onChange={(e) =>
+                            setForm({ ...form, startTime: e.target.value })
+                          }
+                          className={inputClassName}
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="spinner-end-time"
+                          className={labelClassName}
+                        >
+                          End Time
+                        </label>
+                        <input
+                          id="spinner-end-time"
+                          type="time"
+                          value={form.endTime}
+                          onChange={(e) =>
+                            setForm({ ...form, endTime: e.target.value })
+                          }
+                          className={inputClassName}
+                        />
+                      </div>
                     </div>
                   </div>
 
-                  <label className="flex items-center gap-3 text-sm text-gray-300">
+                  <label className="flex items-center gap-3 rounded-xl border border-white/5 bg-white/[0.03] px-4 py-2.5 text-sm text-gray-300">
                     <input
                       type="checkbox"
                       checked={form.activeStatus}
@@ -503,15 +562,30 @@ export const SpinnerManagement: React.FC = () => {
                       }
                       className="h-4 w-4 rounded accent-primary"
                     />
-                    Active (available for spins during its dates)
+                    Active (available for spins during its schedule)
                   </label>
 
                   <div>
-                    <p className={labelClassName}>
-                      Segments — exactly {ASSIGNMENT_COUNT}, amounts must add
-                      up to the total
-                    </p>
-                    <div className="space-y-2">
+                    <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+                      <p className={`${labelClassName} mb-0`}>
+                        Segments — exactly {ASSIGNMENT_COUNT}
+                      </p>
+                      <p
+                        className={`text-xs ${
+                          totalMinor !== null &&
+                          assignmentSumMinor === toMinorUnits(totalMinor)
+                            ? 'text-green-400'
+                            : 'text-gray-500'
+                        }`}
+                      >
+                        Segment total: {formatMoney(assignmentSumMinor / 100)}{' '}
+                        — must equal{' '}
+                        {totalMinor === null
+                          ? 'the total amount'
+                          : formatMoney(totalMinor)}
+                      </p>
+                    </div>
+                    <div className="space-y-1.5">
                       {form.assignments.map((row, index) => {
                         const selectedColor = colorById.get(row.colorId);
                         const usedColorIds = new Set(
@@ -522,14 +596,14 @@ export const SpinnerManagement: React.FC = () => {
                         return (
                           <div
                             key={index}
-                            className="grid grid-cols-[2rem_1fr_9rem_auto] items-center gap-3 rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2"
+                            className="flex flex-wrap items-center gap-2 rounded-lg border border-white/5 bg-white/[0.03] px-2.5 py-1.5"
                           >
-                            <span className="text-center text-sm font-black text-gray-400">
+                            <span className="w-5 shrink-0 text-center text-xs font-black text-gray-400">
                               {index + 1}
                             </span>
-                            <label className="flex items-center gap-2">
+                            <label className="flex min-w-[9rem] flex-1 items-center gap-2">
                               <span
-                                className="h-5 w-5 shrink-0 rounded-full border border-white/20"
+                                className="h-4 w-4 shrink-0 rounded-full border border-white/20"
                                 style={{
                                   backgroundColor: getColorHex(selectedColor),
                                 }}
@@ -544,7 +618,7 @@ export const SpinnerManagement: React.FC = () => {
                                     colorId: Number(e.target.value),
                                   })
                                 }
-                                className="w-full bg-gray-900 border border-white/10 rounded-lg px-2 py-2 text-sm text-white focus:outline-none focus:border-primary"
+                                className="w-full bg-gray-900 border border-white/10 rounded-md px-2 py-1.5 text-xs text-white focus:outline-none focus:border-primary"
                               >
                                 {spinnerColors.map((color) => (
                                   <option
@@ -557,7 +631,7 @@ export const SpinnerManagement: React.FC = () => {
                                 ))}
                               </select>
                             </label>
-                            <label>
+                            <label className="w-24 shrink-0">
                               <span className="sr-only">
                                 Amount for segment {index + 1}
                               </span>
@@ -569,66 +643,62 @@ export const SpinnerManagement: React.FC = () => {
                                 onChange={(e) =>
                                   updateRow(index, { amount: e.target.value })
                                 }
-                                className="w-full bg-white/5 border border-white/10 rounded-lg px-2 py-2 text-sm text-white focus:outline-none focus:border-primary"
+                                className="w-full bg-white/5 border border-white/10 rounded-md px-2 py-1.5 text-xs text-white focus:outline-none focus:border-primary"
                                 placeholder="Amount ₹"
                               />
                             </label>
-                            <label className="flex items-center gap-1.5 text-xs text-gray-400">
-                              <input
-                                type="radio"
-                                name="winning-color"
-                                checked={row.isWinningColor}
-                                onChange={() =>
-                                  setForm((prev) =>
-                                    prev
-                                      ? {
-                                          ...prev,
-                                          assignments: prev.assignments.map(
-                                            (item, itemIndex) => ({
-                                              ...item,
-                                              isWinningColor:
-                                                itemIndex === index,
-                                            }),
-                                          ),
-                                        }
-                                      : prev,
-                                  )
-                                }
-                                className="accent-primary"
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={row.isWinningColor}
+                              aria-label={`Set segment ${index + 1} as the winning color`}
+                              onClick={() => setWinningRow(index)}
+                              className={`inline-flex min-w-[6.25rem] items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-[11px] font-bold transition-all ${
+                                row.isWinningColor
+                                  ? 'border-yellow-400/40 bg-yellow-400/10 text-yellow-300'
+                                  : 'border-white/10 bg-white/5 text-gray-400 hover:bg-white/10 hover:text-white'
+                              }`}
+                            >
+                              <span
+                                className={`relative inline-flex h-4 w-7 shrink-0 rounded-full transition-colors ${
+                                  row.isWinningColor
+                                    ? 'bg-yellow-400'
+                                    : 'bg-white/20'
+                                }`}
+                              >
+                                <span
+                                  className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all ${
+                                    row.isWinningColor
+                                      ? 'left-[14px]'
+                                      : 'left-0.5'
+                                  }`}
+                                />
+                              </span>
+                              <Trophy
+                                className={`h-3.5 w-3.5 ${
+                                  row.isWinningColor
+                                    ? 'text-yellow-400'
+                                    : 'text-gray-500'
+                                }`}
                               />
-                              <Trophy className="w-3.5 h-3.5 text-yellow-400" />
-                              Winner
-                            </label>
+                              {row.isWinningColor ? 'Winner' : 'Enable'}
+                            </button>
                           </div>
                         );
                       })}
                     </div>
-                    <p
-                      className={`mt-2 text-xs ${
-                        totalMinor !== null &&
-                        assignmentSumMinor === toMinorUnits(totalMinor)
-                          ? 'text-green-400'
-                          : 'text-gray-500'
-                      }`}
-                    >
-                      Segment total:{' '}
-                      {formatMoney(assignmentSumMinor / 100)} — must equal{' '}
-                      {totalMinor === null
-                        ? 'the total amount'
-                        : formatMoney(totalMinor)}
-                    </p>
                   </div>
 
                   {formError && (
                     <div
                       role="alert"
-                      className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300"
+                      className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm text-red-300"
                     >
                       {formError}
                     </div>
                   )}
 
-                  <div className="flex gap-4 pt-2">
+                  <div className="flex gap-3 pt-1">
                     <Button
                       type="button"
                       variant="secondary"
@@ -677,9 +747,6 @@ export const SpinnerManagement: React.FC = () => {
                     className="bg-white/5 border border-white/10 rounded-xl pl-10 pr-4 py-2 text-sm text-white focus:outline-none focus:border-primary w-64"
                   />
                 </div>
-                <Button variant="secondary" className="gap-2" onClick={exportToExcel}>
-                  <Download className="w-4 h-4" /> Export
-                </Button>
               </div>
             </div>
 
@@ -692,9 +759,8 @@ export const SpinnerManagement: React.FC = () => {
                 <table className="w-full text-left">
                   <thead>
                     <tr className="bg-white/5 text-[10px] text-gray-500 uppercase font-black tracking-widest">
-                      <th className="px-8 py-4">ID</th>
                       <th className="px-8 py-4">Name</th>
-                      <th className="px-8 py-4">Dates</th>
+                      <th className="px-8 py-4">Schedule</th>
                       <th className="px-8 py-4">Total</th>
                       <th className="px-8 py-4">Status</th>
                       <th className="px-8 py-4">Winning Color</th>
@@ -710,9 +776,6 @@ export const SpinnerManagement: React.FC = () => {
                           key={spinner.id}
                           className="hover:bg-white/[0.02] transition-colors"
                         >
-                          <td className="px-8 py-4 text-sm text-gray-400 font-mono">
-                            #{spinner.id}
-                          </td>
                           <td className="px-8 py-4">
                             <span className="text-white font-bold">
                               {spinner.spinnerName}
@@ -721,9 +784,11 @@ export const SpinnerManagement: React.FC = () => {
                               {spinner.colorAssignments.length} segments
                             </span>
                           </td>
-                          <td className="px-8 py-4 text-sm text-gray-400">
-                            {spinner.startDate ?? '—'} →{' '}
+                          <td className="px-8 py-4 text-sm text-gray-400 whitespace-nowrap">
+                            {spinner.startDate ?? '—'}
+                            {spinner.startTime ? ` ${spinner.startTime}` : ''} →{' '}
                             {spinner.endDate ?? '—'}
+                            {spinner.endTime ? ` ${spinner.endTime}` : ''}
                           </td>
                           <td className="px-8 py-4">
                             <span className="text-primary font-bold">
@@ -830,7 +895,7 @@ export const SpinnerManagement: React.FC = () => {
                     {paginatedSpinners.length === 0 && (
                       <tr>
                         <td
-                          colSpan={7}
+                          colSpan={6}
                           className="px-8 py-12 text-center text-gray-500 italic"
                         >
                           {spinners.length === 0

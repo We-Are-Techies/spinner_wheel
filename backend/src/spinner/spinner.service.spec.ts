@@ -52,6 +52,8 @@ const buildSpinner = (overrides: Partial<Spinner> = {}): Spinner =>
     totalAmount: 70,
     startDate: '2026-01-01',
     endDate: '2026-12-31',
+    startTime: '09:00',
+    endTime: '17:00',
     userId: 5,
     activeStatus: true,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
@@ -170,6 +172,8 @@ describe('SpinnerService', () => {
         totalAmount: 70,
         startDate: '2026-01-01',
         endDate: '2026-12-31',
+        startTime: '09:00',
+        endTime: '17:00',
         colorAssignments: buildAssignmentDtos(),
       },
       5,
@@ -180,6 +184,10 @@ describe('SpinnerService', () => {
       expect.objectContaining({
         spinnerName: 'Lucky Seven',
         totalAmount: 70,
+        startDate: '2026-01-01',
+        endDate: '2026-12-31',
+        startTime: '09:00',
+        endTime: '17:00',
         userId: 5,
         activeStatus: true,
       }),
@@ -191,6 +199,8 @@ describe('SpinnerService', () => {
     );
     expect(assignmentRepository.save.mock.calls[0][0]).toHaveLength(7);
     expect(result.userId).toBe(5);
+    expect(result.startTime).toBe('09:00');
+    expect(result.endTime).toBe('17:00');
     expect(result.colorAssignments[0].isWinningColor).toBe(true);
     expect(result).not.toHaveProperty('baseAmount');
     expect(result).not.toHaveProperty('setAmount');
@@ -231,6 +241,25 @@ describe('SpinnerService', () => {
 
     expect(spinnerRepository.save).not.toHaveBeenCalled();
     expect(assignmentRepository.save).not.toHaveBeenCalled();
+  });
+
+  it('rejects an inverted time range on the same day', async () => {
+    await expect(
+      service.create(
+        {
+          spinnerName: 'Lucky Seven',
+          totalAmount: 70,
+          startDate: '2026-01-01',
+          endDate: '2026-01-01',
+          startTime: '18:00',
+          endTime: '09:00',
+          colorAssignments: buildAssignmentDtos(),
+        },
+        5,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(dataSource.transaction).not.toHaveBeenCalled();
   });
 
   it('rejects an inverted date range', async () => {
@@ -285,6 +314,44 @@ describe('SpinnerService', () => {
     expect(assignmentRepository.save.mock.calls[0][0]).toHaveLength(7);
     expect(dataSource.transaction).toHaveBeenCalledTimes(1);
     expect(result.spinnerName).toBe('Updated Spinner');
+  });
+
+  it('normalizes stored times when validating partial updates', async () => {
+    const storedSpinner = buildSpinner({
+      startTime: '09:00:00',
+      endTime: '17:00:00',
+    });
+    spinnerQueryBuilder.getOne
+      .mockResolvedValueOnce(storedSpinner)
+      .mockResolvedValueOnce(storedSpinner);
+
+    const result = await service.update(42, {
+      colorAssignments: buildAssignmentDtos(),
+    });
+
+    expect(spinnerRepository.update).not.toHaveBeenCalled();
+    expect(result.startTime).toBe('09:00');
+    expect(result.endTime).toBe('17:00');
+  });
+
+  it('updates start and end times for an existing spinner', async () => {
+    spinnerQueryBuilder.getOne
+      .mockResolvedValueOnce(buildSpinner())
+      .mockResolvedValueOnce(
+        buildSpinner({ startTime: '10:30', endTime: '20:45' }),
+      );
+
+    const result = await service.update(42, {
+      startTime: '10:30',
+      endTime: '20:45',
+    });
+
+    expect(spinnerRepository.update).toHaveBeenCalledWith(42, {
+      startTime: '10:30',
+      endTime: '20:45',
+    });
+    expect(result.startTime).toBe('10:30');
+    expect(result.endTime).toBe('20:45');
   });
 
   it('rejects a total that does not match the existing assignments', async () => {

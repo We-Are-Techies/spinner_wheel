@@ -14,6 +14,7 @@ import { InitialSchema1710000000000 } from './migrations/1710000000000-InitialSc
 import { AddPasswordResetColumns1720000000000 } from './migrations/1720000000000-AddPasswordResetColumns';
 import { AddUsersUpdatedAtDefault1730000000000 } from './migrations/1730000000000-AddUsersUpdatedAtDefault';
 import { SpinnerManagementSchema1797033600000 } from './migrations/1797033600000-SpinnerManagementSchema';
+import { AddSpinnerStartEndTime1797120000000 } from './migrations/1797120000000-AddSpinnerStartEndTime';
 
 const databaseUrl = process.env.DATABASE_URL;
 
@@ -38,6 +39,7 @@ export const AppDataSource = new DataSource({
     AddPasswordResetColumns1720000000000,
     AddUsersUpdatedAtDefault1730000000000,
     SpinnerManagementSchema1797033600000,
+    AddSpinnerStartEndTime1797120000000,
   ],
   synchronize: false,
   logging: process.env.TYPEORM_LOGGING === 'true',

@@ -53,6 +53,8 @@ const buildSpinner = (overrides: Partial<Spinner> = {}): Spinner =>
     totalAmount: 100,
     startDate: null,
     endDate: null,
+    startTime: null,
+    endTime: null,
     userId: 1,
     activeStatus: true,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
@@ -233,6 +235,59 @@ describe('SelectedSpinnerValueService', () => {
     await expect(
       service.create(99, { spinnerId: 7, selectedColorIds: [1] }),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  describe('time window availability', () => {
+    const scheduledSpinner = () =>
+      buildSpinner({
+        startDate: '2026-06-15',
+        endDate: '2026-06-15',
+        startTime: '09:00',
+        endTime: '17:00',
+      });
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('rejects spins before the configured start time', async () => {
+      jest.setSystemTime(new Date('2026-06-15T08:59:00.000Z'));
+      spinnerQueryBuilder.getOne.mockResolvedValueOnce(scheduledSpinner());
+
+      await expect(
+        service.create(99, { spinnerId: 7, selectedColorIds: [1] }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(historyRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('accepts spins inside the configured time window', async () => {
+      jest.setSystemTime(new Date('2026-06-15T12:00:00.000Z'));
+      spinnerQueryBuilder.getOne.mockResolvedValueOnce(scheduledSpinner());
+
+      const result = await service.create(99, {
+        spinnerId: 7,
+        selectedColorIds: [1],
+      });
+
+      expect(result.spinnerId).toBe(7);
+      expect(historyRepository.save).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects spins after the configured end time', async () => {
+      jest.setSystemTime(new Date('2026-06-15T17:01:00.000Z'));
+      spinnerQueryBuilder.getOne.mockResolvedValueOnce(scheduledSpinner());
+
+      await expect(
+        service.create(99, { spinnerId: 7, selectedColorIds: [1] }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(historyRepository.save).not.toHaveBeenCalled();
+    });
   });
 
   it('rejects a spinner that does not have exactly seven assignments', async () => {

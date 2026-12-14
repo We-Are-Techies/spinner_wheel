@@ -3,7 +3,6 @@ import { LoginForm } from './components/auth/LoginForm';
 import { RegisterForm } from './components/auth/RegisterForm';
 import { ADMIN_ROLES } from './components/auth/authRoles';
 import SpinPage from './pages/SpinPage';
-import AdminDashboard from './pages/admin/AdminDashboard';
 import { SpinnerManagement } from './pages/admin/SpinnerManagement';
 import UserManagement from './pages/admin/UserManagement';
 import { SpinnerProvider } from './context/SpinnerProvider';
@@ -23,11 +22,6 @@ function App() {
               <Route path="/spin-page" element={
                 <ProtectedRoute allowedRoles={['user']}>
                   <SpinPage />
-                </ProtectedRoute>
-              } />
-              <Route path="/admin-dashboard" element={
-                <ProtectedRoute allowedRoles={ADMIN_ROLES}>
-                  <AdminDashboard />
                 </ProtectedRoute>
               } />
               <Route path="/admin/spinners" element={

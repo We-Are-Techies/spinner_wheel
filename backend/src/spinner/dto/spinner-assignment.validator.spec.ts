@@ -1,6 +1,7 @@
 import {
   validateSpinnerAssignmentSet,
   validateSpinnerDateRange,
+  validateSpinnerSchedule,
 } from './spinner-assignment.validator';
 
 const buildAssignments = () =>
@@ -75,5 +76,40 @@ describe('spinner assignment validator', () => {
     expect(validateSpinnerDateRange('2026-12-31', '2026-01-01')).toContain(
       'startDate must not be after endDate',
     );
+  });
+
+  it('accepts a valid date and time schedule', () => {
+    expect(
+      validateSpinnerSchedule('2026-01-01', '2026-01-01', '09:00', '17:00'),
+    ).toEqual([]);
+    expect(
+      validateSpinnerSchedule('2026-01-01', '2026-12-31', '18:00', '09:00'),
+    ).toEqual([]);
+  });
+
+  it('rejects an inverted time range on the same day', () => {
+    expect(
+      validateSpinnerSchedule('2026-01-01', '2026-01-01', '18:00', '09:00'),
+    ).toContain(
+      'startTime must not be after endTime when startDate and endDate are the same',
+    );
+  });
+
+  it('rejects malformed times and times without their date', () => {
+    expect(
+      validateSpinnerSchedule('2026-01-01', '2026-01-02', '9:00', '17:00'),
+    ).toContain('startTime must be a valid time in HH:mm format');
+    expect(
+      validateSpinnerSchedule(null, '2026-01-02', '09:00', '17:00'),
+    ).toContain('startTime requires a startDate');
+    expect(
+      validateSpinnerSchedule('2026-01-01', null, '09:00', '17:00'),
+    ).toContain('endTime requires an endDate');
+  });
+
+  it('requires both times together', () => {
+    expect(
+      validateSpinnerSchedule('2026-01-01', '2026-01-02', '09:00', undefined),
+    ).toContain('startTime and endTime must be provided together');
   });
 });

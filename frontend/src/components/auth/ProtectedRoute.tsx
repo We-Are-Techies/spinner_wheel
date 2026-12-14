@@ -29,7 +29,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowe
   if (allowedRoles && role && !allowedRoles.includes(role)) {
     return (
       <Navigate
-        to={isAdminRole(role) ? '/admin-dashboard' : '/spin-page'}
+        to={isAdminRole(role) ? '/admin/spinners' : '/spin-page'}
         replace
       />
     );

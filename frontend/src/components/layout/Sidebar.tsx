@@ -2,7 +2,6 @@ import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/useAuth';
 import {
-  LayoutDashboard,
   Users,
   Settings,
   LogOut,
@@ -12,7 +11,6 @@ import {
 import { clsx } from 'clsx';
 
 const NAV_ITEMS = [
-  { icon: LayoutDashboard, label: 'Dashboard', path: '/admin-dashboard' },
   { icon: Users, label: 'Purchase Analytics', path: '/admin/users' },
   { icon: Settings, label: 'Spinners', path: '/admin/spinners' },
 ];

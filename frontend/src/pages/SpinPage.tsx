@@ -265,8 +265,10 @@ const SpinPage: React.FC = () => {
                   )}
                   {(spinner.startDate || spinner.endDate) && (
                     <p className="text-gray-500 text-sm mt-1">
-                      {spinner.startDate ?? 'Any start'} —{' '}
+                      {spinner.startDate ?? 'Any start'}
+                      {spinner.startTime ? ` ${spinner.startTime}` : ''} —{' '}
                       {spinner.endDate ?? 'Any end'}
+                      {spinner.endTime ? ` ${spinner.endTime}` : ''}
                     </p>
                   )}
                 </div>

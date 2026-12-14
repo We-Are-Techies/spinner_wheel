@@ -21,6 +21,8 @@ export interface Spinner {
   totalAmount: number | null;
   startDate: string | null;
   endDate: string | null;
+  startTime: string | null;
+  endTime: string | null;
   activeStatus: boolean;
   createdAt: string;
   updatedAt: string;
@@ -58,6 +60,8 @@ export interface CreateSpinnerInput {
   totalAmount: number;
   startDate: string;
   endDate: string;
+  startTime?: string;
+  endTime?: string;
   activeStatus?: boolean;
   colorAssignments: SpinnerAssignmentInput[];
 }
@@ -67,6 +71,8 @@ export interface UpdateSpinnerInput {
   totalAmount?: number;
   startDate?: string;
   endDate?: string;
+  startTime?: string;
+  endTime?: string;
   activeStatus?: boolean;
   colorAssignments?: SpinnerAssignmentInput[];
 }

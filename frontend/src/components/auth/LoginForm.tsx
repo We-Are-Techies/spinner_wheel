@@ -83,7 +83,7 @@ export const LoginForm: React.FC = () => {
       login(payload.access_token, payload.user);
       navigate(
         isAdminRole(payload.user.role.slug)
-          ? '/admin-dashboard'
+          ? '/admin/spinners'
           : '/spin-page',
         { replace: true },
       );

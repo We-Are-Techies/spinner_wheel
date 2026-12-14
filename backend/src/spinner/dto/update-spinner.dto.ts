@@ -15,7 +15,10 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { SpinnerColorAssignmentDto } from './spinner-color-assignment.dto';
-import { IsValidSpinnerAssignmentSet } from './spinner-assignment.validator';
+import {
+  IsValidSpinnerAssignmentSet,
+  SPINNER_TIME_PATTERN,
+} from './spinner-assignment.validator';
 
 export class UpdateSpinnerDto {
   @IsString()
@@ -42,6 +45,20 @@ export class UpdateSpinnerDto {
   })
   @IsOptional()
   endDate?: string;
+
+  @IsString()
+  @Matches(SPINNER_TIME_PATTERN, {
+    message: 'startTime must use HH:mm format',
+  })
+  @IsOptional()
+  startTime?: string;
+
+  @IsString()
+  @Matches(SPINNER_TIME_PATTERN, {
+    message: 'endTime must use HH:mm format',
+  })
+  @IsOptional()
+  endTime?: string;
 
   @IsBoolean()
   @IsOptional()

@@ -255,11 +255,24 @@ export class SelectedSpinnerValueService {
       throw new BadRequestException('Spinner is not active');
     }
 
-    const today = new Date().toISOString().slice(0, 10);
-    if (spinner.startDate && today < spinner.startDate) {
+    const now = new Date().toISOString();
+    const today = now.slice(0, 10);
+    const currentTime = now.slice(11, 16);
+    const startTime = spinner.startTime?.slice(0, 5) ?? '00:00';
+    const endTime = spinner.endTime?.slice(0, 5) ?? '23:59';
+
+    if (
+      spinner.startDate &&
+      (today < spinner.startDate ||
+        (today === spinner.startDate && currentTime < startTime))
+    ) {
       throw new BadRequestException('Spinner is not available yet');
     }
-    if (spinner.endDate && today > spinner.endDate) {
+    if (
+      spinner.endDate &&
+      (today > spinner.endDate ||
+        (today === spinner.endDate && currentTime > endTime))
+    ) {
       throw new BadRequestException('Spinner is no longer available');
     }
   }
