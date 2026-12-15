@@ -5,7 +5,9 @@ import { Role } from '../database/entities';
 
 @Injectable()
 export class RoleService {
-  constructor(@InjectRepository(Role) private readonly roles: Repository<Role>) {}
+  constructor(
+    @InjectRepository(Role) private readonly roles: Repository<Role>,
+  ) {}
 
   async findBySlug(slug: string) {
     return this.roles.findOneBy({ slug });

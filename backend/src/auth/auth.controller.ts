@@ -12,7 +12,7 @@ import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
-import { LocalAuthGuard } from './guards/local-auth.guard';
+import type { AuthenticatedRequest } from './interfaces/authenticated-request.interface';
 
 @Controller('auth')
 export class AuthController {
@@ -30,8 +30,8 @@ export class AuthController {
 
   @Get('profile')
   @UseGuards(JwtAuthGuard)
-  async getProfile(@Request() req) {
-    if (!req.user || !req.user.userId) {
+  async getProfile(@Request() req: AuthenticatedRequest) {
+    if (!req.user?.userId) {
       throw new BadRequestException('User not found in request');
     }
     return this.authService.getProfile(req.user.userId);

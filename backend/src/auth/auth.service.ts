@@ -1,4 +1,9 @@
-import { Injectable, ConflictException, UnauthorizedException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  ConflictException,
+  UnauthorizedException,
+  BadRequestException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { UserService } from '../user/user.service';
@@ -22,8 +27,8 @@ export class AuthService {
       throw new ConflictException('Email already exists');
     }
 
-    // Get default role (admin)
-    const defaultRole = await this.roleService.findBySlug('admin');
+    // Public registration always creates a normal user account
+    const defaultRole = await this.roleService.findBySlug('user');
     if (!defaultRole) {
       throw new BadRequestException('Default role not found');
     }
@@ -73,7 +78,10 @@ export class AuthService {
     }
 
     // Verify password
-    const isPasswordValid = await bcrypt.compare(loginDto.password, user.password);
+    const isPasswordValid = await bcrypt.compare(
+      loginDto.password,
+      user.password,
+    );
     if (!isPasswordValid) {
       throw new UnauthorizedException('Invalid credentials');
     }
@@ -101,19 +109,6 @@ export class AuthService {
         },
       },
     };
-  }
-
-  async validateUser(email: string, password: string): Promise<any> {
-    const user = await this.userService.findByEmail(email);
-
-    if (user && !user.deletedAt) {
-      const isPasswordValid = await bcrypt.compare(password, user.password);
-      if (isPasswordValid) {
-        return user;
-      }
-    }
-
-    return null;
   }
 
   async getProfile(userId: number) {

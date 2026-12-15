@@ -1,12 +1,9 @@
 import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
-import { 
-  LayoutDashboard, 
-  Users, 
-  Settings, 
-  BarChart3, 
-  Trophy, 
+import { useAuth } from '../../context/useAuth';
+import {
+  Users,
+  Settings,
   LogOut,
   ChevronRight,
   Shield
@@ -14,11 +11,8 @@ import {
 import { clsx } from 'clsx';
 
 const NAV_ITEMS = [
-  { icon: LayoutDashboard, label: 'Dashboard', path: '/admin-dashboard' },
   { icon: Users, label: 'Purchase Analytics', path: '/admin/users' },
   { icon: Settings, label: 'Spinners', path: '/admin/spinners' },
-  { icon: Trophy, label: 'Winners', path: '/admin/winners' },
-  { icon: BarChart3, label: 'Analytics', path: '/admin/analytics' },
 ];
 
 export const Sidebar: React.FC = () => {
