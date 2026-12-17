@@ -47,6 +47,17 @@ describe('spinner assignment validator', () => {
     );
   });
 
+  it('rejects assignments with no winning color', () => {
+    const assignments = buildAssignments();
+    assignments.forEach((assignment) => {
+      assignment.isWinningColor = false;
+    });
+
+    expect(validateSpinnerAssignmentSet(assignments, 70)).toContain(
+      'colorAssignments must contain exactly one winning color',
+    );
+  });
+
   it('rejects amounts that do not sum to the total', () => {
     expect(validateSpinnerAssignmentSet(buildAssignments(), 70.01)).toContain(
       'color assignment amounts must sum to totalAmount',
@@ -102,8 +113,32 @@ describe('spinner assignment validator', () => {
     expect(
       validateSpinnerSchedule('2026-01-01', '2026-01-01', '18:00', '09:00'),
     ).toContain(
-      'startTime must not be after endTime when startDate and endDate are the same',
+      'endTime must be after startTime when startDate and endDate are the same',
     );
+  });
+
+  it('rejects equal start and end times on the same day', () => {
+    expect(
+      validateSpinnerSchedule('2026-01-01', '2026-01-01', '09:00', '09:00'),
+    ).toContain(
+      'endTime must be after startTime when startDate and endDate are the same',
+    );
+    expect(
+      validateSpinnerSchedule(
+        '2026-01-01',
+        '2026-01-01',
+        '09:00:00',
+        '09:00:00',
+      ),
+    ).toContain(
+      'endTime must be after startTime when startDate and endDate are the same',
+    );
+  });
+
+  it('accepts a cross-day schedule where the end time is earlier in the day', () => {
+    expect(
+      validateSpinnerSchedule('2026-01-01', '2026-01-03', '18:00', '09:00'),
+    ).toEqual([]);
   });
 
   it('rejects malformed times and times without their date', () => {
