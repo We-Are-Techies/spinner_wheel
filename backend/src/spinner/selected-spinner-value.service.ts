@@ -15,6 +15,11 @@ import {
 } from '../database/entities';
 import { SPINNER_COLOR_COUNT } from './dto/spinner-assignment.validator';
 import { SpinRequestDto } from './dto/spin-request.dto';
+import {
+  getKolkataNowParts,
+  hasSpinnerStarted,
+  isSpinnerExpired,
+} from './spinner-schedule';
 
 interface SafeColor {
   id: number;
@@ -158,7 +163,7 @@ export class SelectedSpinnerValueService {
       throw new NotFoundException('Spinner not found');
     }
 
-    this.assertSpinnerIsAvailable(spinner);
+    await this.assertSpinnerIsAvailable(spinner);
 
     const assignments = [...(spinner.colorAssignments ?? [])].sort(
       (first, second) => first.position - second.position,
@@ -250,30 +255,25 @@ export class SelectedSpinnerValueService {
     };
   }
 
-  private assertSpinnerIsAvailable(spinner: Spinner): void {
+  private async assertSpinnerIsAvailable(spinner: Spinner): Promise<void> {
     if (!spinner.activeStatus) {
       throw new BadRequestException('Spinner is not active');
     }
 
-    const now = new Date().toISOString();
-    const today = now.slice(0, 10);
-    const currentTime = now.slice(11, 16);
-    const startTime = spinner.startTime?.slice(0, 5) ?? '00:00';
-    const endTime = spinner.endTime?.slice(0, 5) ?? '23:59';
+    const nowParts = getKolkataNowParts();
 
-    if (
-      spinner.startDate &&
-      (today < spinner.startDate ||
-        (today === spinner.startDate && currentTime < startTime))
-    ) {
-      throw new BadRequestException('Spinner is not available yet');
-    }
-    if (
-      spinner.endDate &&
-      (today > spinner.endDate ||
-        (today === spinner.endDate && currentTime > endTime))
-    ) {
+    if (isSpinnerExpired(spinner, nowParts)) {
+      // Persist the deactivation outside the spin transaction: this check
+      // runs before any history is written, and throwing inside the
+      // transaction would roll back an update made through its manager.
+      await this.dataSource
+        .getRepository(Spinner)
+        .update(spinner.id, { activeStatus: false });
       throw new BadRequestException('Spinner is no longer available');
+    }
+
+    if (!hasSpinnerStarted(spinner, nowParts)) {
+      throw new BadRequestException('Spinner is not available yet');
     }
   }
 
