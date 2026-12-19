@@ -14,6 +14,7 @@ import { Role } from './role.entity';
 import { Spinner } from './spinner.entity';
 import { SpinnerAmount } from './spinner-amount.entity';
 import { SelectedSpinnerValue } from './selected-spinner-value.entity';
+import { UserPurchase } from './user-purchase.entity';
 
 @Entity({ name: 'users' })
 @Index(['roleId'])
@@ -74,4 +75,7 @@ export class User {
 
   @OneToMany(() => SelectedSpinnerValue, (value) => value.user)
   selectedSpinnerValues: SelectedSpinnerValue[];
+
+  @OneToMany(() => UserPurchase, (purchase) => purchase.user)
+  purchases: UserPurchase[];
 }

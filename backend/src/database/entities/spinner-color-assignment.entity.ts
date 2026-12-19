@@ -46,6 +46,7 @@ export class SpinnerColorAssignment {
   @JoinColumn({ name: 'color_id' })
   color: SpinnerColor;
 
+  /** The single amount for this color: charged on select, paid on win. */
   @Column({
     type: 'numeric',
     precision: 12,

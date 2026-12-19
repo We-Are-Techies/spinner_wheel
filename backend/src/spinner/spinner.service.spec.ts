@@ -202,7 +202,11 @@ describe('SpinnerService', () => {
     );
     expect(assignmentRepository.save).toHaveBeenCalledWith(
       expect.arrayContaining([
-        expect.objectContaining({ spinnerId: 42, colorId: 1 }),
+        expect.objectContaining({
+          spinnerId: 42,
+          colorId: 1,
+          amount: 10,
+        }),
       ]),
     );
     expect(assignmentRepository.save.mock.calls[0][0]).toHaveLength(7);
@@ -210,6 +214,7 @@ describe('SpinnerService', () => {
     expect(result.startTime).toBe('09:00:00');
     expect(result.endTime).toBe('17:00:00');
     expect(result.colorAssignments[0].isWinningColor).toBe(true);
+    expect(result.colorAssignments[0].amount).toBe(10);
     expect(result).not.toHaveProperty('baseAmount');
     expect(result).not.toHaveProperty('setAmount');
   });

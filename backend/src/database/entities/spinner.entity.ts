@@ -14,6 +14,7 @@ import {
 import { User } from './user.entity';
 import { SelectedSpinnerValue } from './selected-spinner-value.entity';
 import { SpinnerColorAssignment } from './spinner-color-assignment.entity';
+import { UserPurchase } from './user-purchase.entity';
 import { decimalTransformer } from './decimal.transformer';
 
 @Entity({ name: 'spinners' })
@@ -99,4 +100,7 @@ export class Spinner {
 
   @OneToMany(() => SpinnerColorAssignment, (assignment) => assignment.spinner)
   colorAssignments: SpinnerColorAssignment[];
+
+  @OneToMany(() => UserPurchase, (purchase) => purchase.spinner)
+  purchases: UserPurchase[];
 }

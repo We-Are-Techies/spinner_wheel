@@ -85,6 +85,34 @@ describe('spinner create form', () => {
   it('accepts a valid form with exactly one winning segment', () => {
     expect(validateForm(buildValidForm())).toBe('');
   });
+
+  it('rejects a missing, negative, or over-precise segment amount', () => {
+    for (const amount of ['', '-1', '5.001']) {
+      const form = buildValidForm();
+      form.assignments[3].amount = amount;
+
+      expect(validateForm(form)).toBe(
+        'Every segment amount must be zero or more with up to two decimals.',
+      );
+    }
+  });
+
+  it('accepts a zero segment amount', () => {
+    const form = buildValidForm();
+    form.assignments[0].amount = '0';
+    form.totalAmount = '60';
+
+    expect(validateForm(form)).toBe('');
+  });
+
+  it('requires segment amounts to sum to the total', () => {
+    const form = buildValidForm();
+    form.assignments[0].amount = '11';
+
+    expect(validateForm(form)).toBe(
+      'Segment amounts must add up exactly to the total amount.',
+    );
+  });
 });
 
 describe('spinner edit form', () => {
@@ -101,6 +129,15 @@ describe('spinner edit form', () => {
       false,
     ]);
     expect(form.activeStatus).toBe(false);
+    expect(form.assignments.map((row) => row.amount)).toEqual([
+      '10',
+      '10',
+      '10',
+      '10',
+      '10',
+      '10',
+      '10',
+    ]);
     expect(validateForm(form)).toBe('');
   });
 });

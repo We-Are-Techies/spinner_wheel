@@ -7,9 +7,12 @@ function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+export const SPIN_DURATION_MS = 4000;
+
 interface SpinnerWheelProps {
   size?: number;
   colors: string[];
+  segmentLabels?: string[];
   winnerIndex?: number | null;
   spinKey?: number;
   selectedIndices?: number[];
@@ -20,6 +23,7 @@ interface SpinnerWheelProps {
 export const SpinnerWheel: React.FC<SpinnerWheelProps> = ({
   size = 320,
   colors,
+  segmentLabels,
   winnerIndex = null,
   spinKey = 0,
   selectedIndices = [],
@@ -29,8 +33,8 @@ export const SpinnerWheel: React.FC<SpinnerWheelProps> = ({
   if (colors.length === 0) {
     return (
       <div
-        className="flex items-center justify-center rounded-full border border-white/10 bg-gray-900 text-sm text-gray-500"
-        style={{ width: `${size}px`, height: `${size}px` }}
+        className="flex aspect-square w-full max-w-[320px] items-center justify-center rounded-full border border-white/10 bg-gray-900 p-6 text-center text-sm text-gray-500"
+        style={{ maxWidth: `${size}px` }}
       >
         No segments configured
       </div>
@@ -69,8 +73,13 @@ export const SpinnerWheel: React.FC<SpinnerWheelProps> = ({
           key={i}
           role="button"
           tabIndex={disabled ? -1 : 0}
-          aria-label={`Toggle segment ${i + 1}`}
+          aria-label={
+            segmentLabels?.[i]
+              ? `Toggle ${segmentLabels[i]} segment`
+              : `Toggle segment ${i + 1}`
+          }
           aria-pressed={isSelected}
+          aria-disabled={disabled}
           onClick={() => handleSectionClick(i)}
           onKeyDown={(event) => {
             if (event.key === 'Enter' || event.key === ' ') {
@@ -79,15 +88,22 @@ export const SpinnerWheel: React.FC<SpinnerWheelProps> = ({
             }
           }}
           className={cn(
-            'absolute inset-0 origin-center cursor-pointer transition-all duration-300',
+            'absolute inset-0 origin-center transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80',
+            disabled ? 'cursor-not-allowed' : 'cursor-pointer',
             isSelected && 'z-10 scale-[1.02]',
-            isWinner && 'z-20 animate-pulse',
+            isWinner && 'z-20',
           )}
           style={{
             clipPath: `polygon(50% 50%, ${50 + 50 * Math.cos(((startAngle - 90) * Math.PI) / 180)}% ${50 + 50 * Math.sin(((startAngle - 90) * Math.PI) / 180)}%, ${50 + 50 * Math.cos(((startAngle + segmentAngle - 90) * Math.PI) / 180)}% ${50 + 50 * Math.sin(((startAngle + segmentAngle - 90) * Math.PI) / 180)}%)`,
             backgroundColor: color,
-            filter: isSelected ? 'brightness(1.2) saturate(1.2)' : 'brightness(1)',
-            boxShadow: isSelected ? 'inset 0 0 40px rgba(255,255,255,0.3)' : 'none',
+            filter:
+              isSelected || isWinner
+                ? 'brightness(1.15) saturate(1.15)'
+                : 'brightness(1)',
+            boxShadow:
+              isSelected || isWinner
+                ? 'inset 0 0 40px rgba(255,255,255,0.28)'
+                : 'none',
           }}
         >
           <div
@@ -138,8 +154,11 @@ export const SpinnerWheel: React.FC<SpinnerWheelProps> = ({
   };
 
   return (
-    <div className="flex flex-col items-center gap-6 group relative">
-      <div className="relative">
+    <div className="group relative flex w-full flex-col items-center gap-6">
+      <div
+        className="relative w-full max-w-[320px]"
+        style={{ maxWidth: `${size}px` }}
+      >
         <AnimatePresence>
           {winnerIndex !== null && (
             <motion.div
@@ -161,27 +180,23 @@ export const SpinnerWheel: React.FC<SpinnerWheelProps> = ({
         <motion.div
           animate={{ rotate: targetRotation }}
           transition={{
-            duration: winnerIndex === null ? 0.6 : 4,
+            duration: winnerIndex === null ? 0.6 : SPIN_DURATION_MS / 1000,
             ease: [0.15, 0, 0.15, 1],
           }}
           className={cn(
-            'relative rounded-full border-[10px] border-white/10 dark:border-white/5 shadow-[0_0_80px_rgba(0,0,0,0.4)] overflow-hidden bg-gray-900',
+            'relative aspect-square w-full overflow-hidden rounded-full border-[10px] border-white/10 bg-gray-900 shadow-[0_0_80px_rgba(0,0,0,0.4)]',
             disabled && 'opacity-80 grayscale-[0.2]',
           )}
-          style={{
-            width: `${size}px`,
-            height: `${size}px`,
-          }}
         >
           {renderSegments()}
           <div className="absolute inset-0 rounded-full border-[1px] border-white/20 pointer-events-none" />
           <div className="absolute inset-[15%] rounded-full border-[1px] border-white/10 pointer-events-none" />
         </motion.div>
 
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-40 pointer-events-none">
-          <div className="w-24 h-24 rounded-full bg-gray-900 shadow-[0_0_30px_rgba(0,0,0,0.8)] border-4 border-white/10 flex items-center justify-center overflow-hidden">
+        <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center">
+          <div className="relative flex h-[30%] max-h-24 min-h-16 w-[30%] max-w-24 min-w-16 items-center justify-center overflow-hidden rounded-full border-4 border-white/10 bg-gray-900 shadow-[0_0_30px_rgba(0,0,0,0.8)]">
             <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent" />
-            <div className="relative text-xl font-black text-white tracking-widest italic">
+            <div className="relative text-base font-black italic tracking-widest text-white sm:text-xl">
               LUCKY
             </div>
           </div>
@@ -192,7 +207,7 @@ export const SpinnerWheel: React.FC<SpinnerWheelProps> = ({
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="flex items-center gap-2 bg-white/5 backdrop-blur-md px-4 py-2 rounded-full border border-white/10"
+          className="flex flex-wrap items-center justify-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 backdrop-blur-md"
         >
           <div className="text-xs font-medium text-gray-400 uppercase tracking-widest">
             Selected
