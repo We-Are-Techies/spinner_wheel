@@ -83,6 +83,9 @@ describe('SpinnerService', () => {
     leftJoinAndSelect: jest.Mock;
     where: jest.Mock;
     andWhere: jest.Mock;
+    update: jest.Mock;
+    set: jest.Mock;
+    execute: jest.Mock;
     orderBy: jest.Mock;
     addOrderBy: jest.Mock;
     getOne: jest.Mock;
@@ -94,6 +97,9 @@ describe('SpinnerService', () => {
       leftJoinAndSelect: jest.fn(),
       where: jest.fn(),
       andWhere: jest.fn(),
+      update: jest.fn(),
+      set: jest.fn(),
+      execute: jest.fn().mockResolvedValue({ affected: 0 }),
       orderBy: jest.fn(),
       addOrderBy: jest.fn(),
       getOne: jest.fn().mockResolvedValue(buildSpinner()),
@@ -102,6 +108,8 @@ describe('SpinnerService', () => {
     spinnerQueryBuilder.leftJoinAndSelect.mockReturnThis();
     spinnerQueryBuilder.where.mockReturnThis();
     spinnerQueryBuilder.andWhere.mockReturnThis();
+    spinnerQueryBuilder.update.mockReturnThis();
+    spinnerQueryBuilder.set.mockReturnThis();
     spinnerQueryBuilder.orderBy.mockReturnThis();
     spinnerQueryBuilder.addOrderBy.mockReturnThis();
 
@@ -194,14 +202,19 @@ describe('SpinnerService', () => {
     );
     expect(assignmentRepository.save).toHaveBeenCalledWith(
       expect.arrayContaining([
-        expect.objectContaining({ spinnerId: 42, colorId: 1 }),
+        expect.objectContaining({
+          spinnerId: 42,
+          colorId: 1,
+          amount: 10,
+        }),
       ]),
     );
     expect(assignmentRepository.save.mock.calls[0][0]).toHaveLength(7);
     expect(result.userId).toBe(5);
-    expect(result.startTime).toBe('09:00');
-    expect(result.endTime).toBe('17:00');
+    expect(result.startTime).toBe('09:00:00');
+    expect(result.endTime).toBe('17:00:00');
     expect(result.colorAssignments[0].isWinningColor).toBe(true);
+    expect(result.colorAssignments[0].amount).toBe(10);
     expect(result).not.toHaveProperty('baseAmount');
     expect(result).not.toHaveProperty('setAmount');
   });
@@ -330,8 +343,8 @@ describe('SpinnerService', () => {
     });
 
     expect(spinnerRepository.update).not.toHaveBeenCalled();
-    expect(result.startTime).toBe('09:00');
-    expect(result.endTime).toBe('17:00');
+    expect(result.startTime).toBe('09:00:00');
+    expect(result.endTime).toBe('17:00:00');
   });
 
   it('updates start and end times for an existing spinner', async () => {
@@ -350,8 +363,8 @@ describe('SpinnerService', () => {
       startTime: '10:30:00',
       endTime: '20:45:00',
     });
-    expect(result.startTime).toBe('10:30');
-    expect(result.endTime).toBe('20:45');
+    expect(result.startTime).toBe('10:30:00');
+    expect(result.endTime).toBe('20:45:00');
   });
 
   it('rejects a total that does not match the existing assignments', async () => {
@@ -403,5 +416,196 @@ describe('SpinnerService', () => {
       activeStatus: false,
     });
     expect(result.activeStatus).toBe(false);
+  });
+
+  describe('automatic expiration', () => {
+    it('persists inactive status only for active, non-deleted spinners past their end (Asia/Kolkata)', async () => {
+      spinnerQueryBuilder.execute.mockResolvedValueOnce({ affected: 2 });
+
+      // 2026-06-15T11:30:00Z is 17:00:00 in Asia/Kolkata.
+      const affected = await service.deactivateExpiredSpinners(
+        new Date('2026-06-15T11:30:00.000Z'),
+      );
+
+      expect(affected).toBe(2);
+      // Regression guard: an UPDATE has no range-table alias in PostgreSQL,
+      // so the builder must not be created with the SELECT-style 'spinner'
+      // alias and no condition may reference it.
+      expect(spinnerRepository.createQueryBuilder).toHaveBeenCalledWith();
+      expect(spinnerQueryBuilder.update).toHaveBeenCalledWith(Spinner);
+      expect(spinnerQueryBuilder.set).toHaveBeenCalledWith({
+        activeStatus: false,
+      });
+      expect(spinnerQueryBuilder.where).toHaveBeenCalledWith(
+        'active_status = :activeStatus',
+        { activeStatus: true },
+      );
+      expect(spinnerQueryBuilder.andWhere).toHaveBeenCalledWith(
+        'deleted_at IS NULL',
+      );
+      // Only active, non-deleted spinners whose end date/time (Asia/Kolkata,
+      // to the second) has passed match; future end dates, same-day end
+      // times still ahead, same-day null end times, and null end dates do not.
+      expect(spinnerQueryBuilder.andWhere).toHaveBeenCalledWith(
+        '(end_date < :today OR (end_date = :today AND end_time IS NOT NULL AND end_time <= :nowTime))',
+        { today: '2026-06-15', nowTime: '17:00:00' },
+      );
+      const expirationConditions = [
+        ...(spinnerQueryBuilder.where.mock.calls as Array<[string, unknown]>),
+        ...(spinnerQueryBuilder.andWhere.mock.calls as Array<
+          [string, unknown]
+        >),
+      ].map(([condition]) => condition);
+      expect(
+        expirationConditions.some((condition) =>
+          condition.includes('spinner.'),
+        ),
+      ).toBe(false);
+    });
+
+    it('rejects manually activating an expired spinner', async () => {
+      spinnerRepository.findOne.mockResolvedValueOnce(
+        buildSpinner({
+          activeStatus: false,
+          startDate: '2000-01-01',
+          endDate: '2000-01-02',
+          startTime: '09:00:00',
+          endTime: '17:00:00',
+        }),
+      );
+
+      await expect(service.updateStatus(42, true)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(spinnerRepository.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects creating an already-expired spinner with active status enabled', async () => {
+      await expect(
+        service.create(
+          {
+            spinnerName: 'Expired Spinner',
+            totalAmount: 70,
+            startDate: '2000-01-01',
+            endDate: '2000-01-02',
+            startTime: '09:00',
+            endTime: '17:00',
+            colorAssignments: buildAssignmentDtos(),
+          },
+          5,
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(dataSource.transaction).not.toHaveBeenCalled();
+      expect(spinnerRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('allows creating an already-expired spinner while inactive', async () => {
+      await service.create(
+        {
+          spinnerName: 'Expired Spinner',
+          totalAmount: 70,
+          startDate: '2000-01-01',
+          endDate: '2000-01-02',
+          startTime: '09:00',
+          endTime: '17:00',
+          activeStatus: false,
+          colorAssignments: buildAssignmentDtos(),
+        },
+        5,
+      );
+
+      expect(spinnerRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          activeStatus: false,
+          endDate: '2000-01-02',
+        }),
+      );
+    });
+
+    it('rejects activating an expired spinner through the general update path', async () => {
+      spinnerQueryBuilder.getOne.mockResolvedValueOnce(
+        buildSpinner({
+          activeStatus: false,
+          startDate: '2000-01-01',
+          endDate: '2000-01-02',
+          startTime: '09:00:00',
+          endTime: '17:00:00',
+        }),
+      );
+
+      await expect(
+        service.update(42, { activeStatus: true }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(spinnerRepository.update).not.toHaveBeenCalled();
+    });
+
+    it('allows activating through update when the end date is extended into the future', async () => {
+      spinnerQueryBuilder.getOne
+        .mockResolvedValueOnce(
+          buildSpinner({
+            activeStatus: false,
+            startDate: '2000-01-01',
+            endDate: '2000-01-02',
+            startTime: '09:00:00',
+            endTime: '17:00:00',
+          }),
+        )
+        .mockResolvedValueOnce(
+          buildSpinner({ activeStatus: true, endDate: '2999-01-02' }),
+        );
+
+      const result = await service.update(42, {
+        activeStatus: true,
+        endDate: '2999-01-02',
+      });
+
+      expect(spinnerRepository.update).toHaveBeenCalledWith(
+        42,
+        expect.objectContaining({ activeStatus: true, endDate: '2999-01-02' }),
+      );
+      expect(result.activeStatus).toBe(true);
+    });
+
+    it('preserves seconds when updating stored times', async () => {
+      spinnerQueryBuilder.getOne
+        .mockResolvedValueOnce(
+          buildSpinner({ startTime: '09:00:30', endTime: '17:00:30' }),
+        )
+        .mockResolvedValueOnce(
+          buildSpinner({ startTime: '09:00:30', endTime: '18:30:45' }),
+        );
+
+      const result = await service.update(42, { endTime: '18:30:45' });
+
+      expect(spinnerRepository.update).toHaveBeenCalledWith(42, {
+        endTime: '18:30:45',
+      });
+      expect(result.startTime).toBe('09:00:30');
+      expect(result.endTime).toBe('18:30:45');
+    });
+
+    it('sweeps expired spinners before returning the public listing', async () => {
+      spinnerQueryBuilder.execute.mockResolvedValueOnce({ affected: 1 });
+
+      await service.findAllAvailable();
+
+      expect(spinnerQueryBuilder.execute).toHaveBeenCalledTimes(1);
+      const endFilterCall = (
+        spinnerQueryBuilder.andWhere.mock.calls as Array<[string, unknown]>
+      ).find(([condition]) => condition.includes('endTime > :nowTimeEnd'));
+      expect(endFilterCall).toBeDefined();
+      const params = endFilterCall?.[1] as Record<string, unknown>;
+      expect(typeof params.todayEnd).toBe('string');
+      expect(typeof params.nowTimeEnd).toBe('string');
+    });
+
+    it('sweeps expired spinners before returning the admin listing', async () => {
+      spinnerQueryBuilder.execute.mockResolvedValueOnce({ affected: 1 });
+
+      await service.findAllForAdmin();
+
+      expect(spinnerQueryBuilder.execute).toHaveBeenCalledTimes(1);
+    });
   });
 });

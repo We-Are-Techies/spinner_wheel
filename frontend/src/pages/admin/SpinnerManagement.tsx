@@ -12,32 +12,28 @@ import {
   X,
 } from 'lucide-react';
 import { useSpinners } from '../../context/useSpinners';
-import type { Spinner, SpinnerColor } from '../../context/spinnerTypes';
+import type { Spinner } from '../../context/spinnerTypes';
 import { Sidebar } from '../../components/layout/Sidebar';
 import { Navbar } from '../../components/layout/Navbar';
 import { Button } from '../../components/ui/Button';
 import { getThrownErrorMessage } from '../../components/auth/authErrors';
 import { getColorHex } from '../../utils/colorHex';
+import {
+  ASSIGNMENT_COUNT,
+  buildCreateForm,
+  buildEditForm,
+  parseMoney,
+  parseStoredTime,
+  timePartsTo24h,
+  validateForm,
+} from './spinnerForm';
+import type {
+  AssignmentFormRow,
+  SpinnerFormState,
+  TimeParts12h,
+} from './spinnerForm';
 
-const ASSIGNMENT_COUNT = 7;
 const ITEMS_PER_PAGE = 5;
-
-interface AssignmentFormRow {
-  colorId: number;
-  amount: string;
-  isWinningColor: boolean;
-}
-
-interface SpinnerFormState {
-  spinnerName: string;
-  totalAmount: string;
-  startDate: string;
-  endDate: string;
-  startTime: string;
-  endTime: string;
-  activeStatus: boolean;
-  assignments: AssignmentFormRow[];
-}
 
 const formatMoney = (amount: number | null): string =>
   amount === null
@@ -47,169 +43,15 @@ const formatMoney = (amount: number | null): string =>
         maximumFractionDigits: 2,
       })}`;
 
-const parseMoney = (value: string): number | null => {
-  const trimmed = value.trim();
-  if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) return null;
-  const parsed = Number(trimmed);
-  return Number.isFinite(parsed) ? parsed : null;
-};
-
-const toMinorUnits = (value: number): number => Math.round(value * 100);
-
-const isValidDateOnly = (value: string): boolean => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00.000Z`);
-  return (
-    !Number.isNaN(parsed.getTime()) &&
-    parsed.toISOString().slice(0, 10) === value
-  );
-};
-
-const isValidTimeOnly = (value: string): boolean =>
-  /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
-
-interface TimeParts12h {
-  hour: string;
-  minute: string;
-  period: 'AM' | 'PM';
-}
-
-const EMPTY_TIME_PARTS: TimeParts12h = {
-  hour: '',
-  minute: '',
-  period: 'AM',
-};
-
 const HOUR_OPTIONS = Array.from({ length: 12 }, (_, index) =>
   String(index + 1).padStart(2, '0'),
 );
 const MINUTE_OPTIONS = Array.from({ length: 60 }, (_, index) =>
   String(index).padStart(2, '0'),
 );
-
-const padTwo = (value: number): string => String(value).padStart(2, '0');
-
-const parseStoredTime = (value: string | null | undefined): TimeParts12h => {
-  if (!value) return { ...EMPTY_TIME_PARTS };
-  const match = /^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/.exec(value);
-  if (!match) return { ...EMPTY_TIME_PARTS };
-
-  const hour24 = Number(match[1]);
-  return {
-    hour: padTwo(hour24 % 12 === 0 ? 12 : hour24 % 12),
-    minute: match[2],
-    period: hour24 >= 12 ? 'PM' : 'AM',
-  };
-};
-
-const timePartsTo24h = (parts: TimeParts12h): string => {
-  if (!parts.hour || !parts.minute) return '';
-
-  const hour = Number(parts.hour);
-  const hour24 =
-    parts.period === 'AM'
-      ? hour === 12
-        ? 0
-        : hour
-      : hour === 12
-        ? 12
-        : hour + 12;
-
-  return `${padTwo(hour24)}:${parts.minute}`;
-};
-
-const toTimeInputValue = (value: string | null): string =>
-  timePartsTo24h(parseStoredTime(value));
-
-const toDatabaseTime = (value: string): string => (value ? `${value}:00` : '');
-
-const buildCreateForm = (colors: SpinnerColor[]): SpinnerFormState => ({
-  spinnerName: '',
-  totalAmount: '',
-  startDate: '',
-  endDate: '',
-  startTime: '',
-  endTime: '',
-  activeStatus: true,
-  assignments: colors.slice(0, ASSIGNMENT_COUNT).map((color, index) => ({
-    colorId: color.id,
-    amount: '',
-    isWinningColor: index === 0,
-  })),
-});
-
-const buildEditForm = (spinner: Spinner): SpinnerFormState => ({
-  spinnerName: spinner.spinnerName,
-  totalAmount: spinner.totalAmount === null ? '' : String(spinner.totalAmount),
-  startDate: spinner.startDate ?? '',
-  endDate: spinner.endDate ?? '',
-  startTime: toTimeInputValue(spinner.startTime),
-  endTime: toTimeInputValue(spinner.endTime),
-  activeStatus: spinner.activeStatus,
-  assignments: [...spinner.colorAssignments]
-    .sort((a, b) => a.position - b.position)
-    .map((assignment) => ({
-      colorId: assignment.colorId,
-      amount: String(assignment.amount),
-      isWinningColor: assignment.isWinningColor === true,
-    })),
-});
-
-const validateForm = (form: SpinnerFormState): string => {
-  if (!form.spinnerName.trim()) return 'Spinner name is required.';
-  if (form.spinnerName.trim().length > 120) {
-    return 'Spinner name must be at most 120 characters.';
-  }
-
-  const total = parseMoney(form.totalAmount);
-  if (total === null || total <= 0) {
-    return 'Total amount must be a positive amount with up to two decimals.';
-  }
-
-  if (!isValidDateOnly(form.startDate) || !isValidDateOnly(form.endDate)) {
-    return 'Start and end dates are required (YYYY-MM-DD).';
-  }
-  if (form.startDate > form.endDate) {
-    return 'Start date must not be after end date.';
-  }
-  if (!isValidTimeOnly(form.startTime) || !isValidTimeOnly(form.endTime)) {
-    return 'Start and end times are required.';
-  }
-  if (form.startDate === form.endDate && form.startTime > form.endTime) {
-    return 'Start time must not be after end time on the same day.';
-  }
-
-  if (form.assignments.length !== ASSIGNMENT_COUNT) {
-    return `Exactly ${ASSIGNMENT_COUNT} color assignments are required.`;
-  }
-
-  const colorIds = form.assignments.map((row) => row.colorId);
-  if (colorIds.some((id) => !Number.isInteger(id) || id < 1)) {
-    return 'Every segment must have a color selected.';
-  }
-  if (new Set(colorIds).size !== colorIds.length) {
-    return 'Each color can only be used once.';
-  }
-
-  let amountSumMinor = 0;
-  for (const row of form.assignments) {
-    const amount = parseMoney(row.amount);
-    if (amount === null || amount < 0) {
-      return 'Every segment amount must be zero or more with up to two decimals.';
-    }
-    amountSumMinor += toMinorUnits(amount);
-  }
-
-  if (form.assignments.filter((row) => row.isWinningColor).length !== 1) {
-    return 'Exactly one segment must be marked as the winning color.';
-  }
-
-  if (amountSumMinor !== toMinorUnits(total)) {
-    return 'Segment amounts must add up exactly to the total amount.';
-  }
-
-  return '';
-};
+const SECOND_OPTIONS = Array.from({ length: 60 }, (_, index) =>
+  String(index).padStart(2, '0'),
+);
 
 const inputClassName =
   'w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-primary transition-all';
@@ -236,6 +78,12 @@ const TimePicker12h: React.FC<TimePicker12hProps> = ({
   const [parts, setParts] = useState<TimeParts12h>(() =>
     parseStoredTime(value),
   );
+  const [syncedValue, setSyncedValue] = useState(value);
+
+  if (value !== syncedValue) {
+    setSyncedValue(value);
+    setParts(parseStoredTime(value));
+  }
 
   const updatePart = (patch: Partial<TimeParts12h>) => {
     const next = { ...parts, ...patch };
@@ -283,6 +131,24 @@ const TimePicker12h: React.FC<TimePicker12hProps> = ({
           {MINUTE_OPTIONS.map((minute) => (
             <option key={minute} value={minute} className={timeOptionClassName}>
               {minute}
+            </option>
+          ))}
+        </select>
+        <span aria-hidden="true" className="text-gray-500">
+          :
+        </span>
+        <select
+          aria-label={`${label} seconds`}
+          value={parts.second}
+          onChange={(event) => updatePart({ second: event.target.value })}
+          className={`${timeSelectClassName} min-w-0 flex-1`}
+        >
+          <option value="" disabled className={timeOptionClassName}>
+            SS
+          </option>
+          {SECOND_OPTIONS.map((second) => (
+            <option key={second} value={second} className={timeOptionClassName}>
+              {second}
             </option>
           ))}
         </select>
@@ -385,17 +251,6 @@ export const SpinnerManagement: React.FC = () => {
   const winningAssignment = (spinner: Spinner) =>
     spinner.colorAssignments.find((assignment) => assignment.isWinningColor);
 
-  const assignmentSumMinor = useMemo(() => {
-    if (!form) return 0;
-    return form.assignments.reduce((sum, row) => {
-      const amount = parseMoney(row.amount);
-      return amount === null ? sum : sum + toMinorUnits(amount);
-    }, 0);
-  }, [form]);
-
-  const totalMinor =
-    form !== null ? parseMoney(form.totalAmount) : null;
-
   const openCreateModal = () => {
     setEditingSpinner(null);
     setForm(buildCreateForm(spinnerColors));
@@ -441,15 +296,16 @@ export const SpinnerManagement: React.FC = () => {
     });
   };
 
-  const setWinningRow = (index: number) => {
+  const toggleWinningRow = (index: number) => {
     setForm((prev) => {
       if (!prev) return prev;
       return {
         ...prev,
-        assignments: prev.assignments.map((row, rowIndex) => ({
-          ...row,
-          isWinningColor: rowIndex === index,
-        })),
+        assignments: prev.assignments.map((row, rowIndex) =>
+          rowIndex === index
+            ? { ...row, isWinningColor: !row.isWinningColor }
+            : { ...row, isWinningColor: false },
+        ),
       };
     });
   };
@@ -481,8 +337,8 @@ export const SpinnerManagement: React.FC = () => {
           totalAmount,
           startDate: form.startDate,
           endDate: form.endDate,
-          startTime: toDatabaseTime(form.startTime),
-          endTime: toDatabaseTime(form.endTime),
+          startTime: form.startTime,
+          endTime: form.endTime,
           activeStatus: form.activeStatus,
           colorAssignments,
         });
@@ -492,8 +348,8 @@ export const SpinnerManagement: React.FC = () => {
           totalAmount,
           startDate: form.startDate,
           endDate: form.endDate,
-          startTime: toDatabaseTime(form.startTime),
-          endTime: toDatabaseTime(form.endTime),
+          startTime: form.startTime,
+          endTime: form.endTime,
           activeStatus: form.activeStatus,
           colorAssignments,
         });
@@ -549,10 +405,6 @@ export const SpinnerManagement: React.FC = () => {
               <h2 className="text-3xl font-bold text-white tracking-tight">
                 Spinner Management
               </h2>
-              <p className="text-gray-500 mt-1">
-                create spinners with seven color segments, prize amounts and
-                one winning color.
-              </p>
             </div>
             <Button className="gap-2" onClick={openCreateModal}>
               <Plus className="w-4 h-4" /> Add New Spinner
@@ -586,10 +438,6 @@ export const SpinnerManagement: React.FC = () => {
                     >
                       {editingSpinner ? 'Edit Spinner' : 'Create New Spinner'}
                     </h3>
-                    <p className="text-xs text-gray-500 mt-0.5">
-                      Seven segments, one winning color, and amounts that add
-                      up to the total.
-                    </p>
                   </div>
                   <button
                     type="button"
@@ -608,9 +456,9 @@ export const SpinnerManagement: React.FC = () => {
                   <div className="min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-6 py-4">
                     {spinnerColors.length < ASSIGNMENT_COUNT && (
                       <div className="rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-4 py-2.5 text-xs text-yellow-300">
-                        Master colors are still loading or fewer than{' '}
-                        {ASSIGNMENT_COUNT} colors are available. Wait for the
-                        color list to load before saving.
+                        Segment colors are still loading or fewer than{' '}
+                        {ASSIGNMENT_COUNT} segments are available. Wait for
+                        the segment list to load before saving.
                       </div>
                     )}
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -667,7 +515,7 @@ export const SpinnerManagement: React.FC = () => {
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     <div>
                       <label htmlFor="spinner-total" className={labelClassName}>
-                        Total Amount
+                        Total Amount (₹)
                       </label>
                       <input
                         id="spinner-total"
@@ -713,24 +561,8 @@ export const SpinnerManagement: React.FC = () => {
                   </label>
 
                   <div>
-                    <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-                      <p className={`${labelClassName} mb-0`}>
-                        Segments — exactly {ASSIGNMENT_COUNT}
-                      </p>
-                      <p
-                        className={`text-xs ${
-                          totalMinor !== null &&
-                          assignmentSumMinor === toMinorUnits(totalMinor)
-                            ? 'text-green-400'
-                            : 'text-gray-500'
-                        }`}
-                      >
-                        Segment total: {formatMoney(assignmentSumMinor / 100)}{' '}
-                        — must equal{' '}
-                        {totalMinor === null
-                          ? 'the total amount'
-                          : formatMoney(totalMinor)}
-                      </p>
+                    <div className="mb-2">
+                      <p className={`${labelClassName} mb-0`}>Segments</p>
                     </div>
                     <div className="space-y-1.5">
                       {form.assignments.map((row, index) => {
@@ -792,14 +624,15 @@ export const SpinnerManagement: React.FC = () => {
                                 }
                                 className="w-full bg-white/5 border border-white/10 rounded-md px-2 py-1.5 text-xs text-white focus:outline-none focus:border-primary"
                                 placeholder="Amount ₹"
+                                aria-label={`Amount for segment ${index + 1}`}
                               />
                             </label>
                             <button
                               type="button"
                               role="switch"
                               aria-checked={row.isWinningColor}
-                              aria-label={`Set segment ${index + 1} as the winning color`}
-                              onClick={() => setWinningRow(index)}
+                              aria-label={`Toggle winning segment for segment ${index + 1}`}
+                              onClick={() => toggleWinningRow(index)}
                               className={`inline-flex min-w-[6.25rem] items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-[11px] font-bold transition-all ${
                                 row.isWinningColor
                                   ? 'border-yellow-400/40 bg-yellow-400/10 text-yellow-300'
@@ -876,10 +709,6 @@ export const SpinnerManagement: React.FC = () => {
             <div className="p-8 border-b border-white/5 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <h3 className="text-xl font-bold text-white">All Spinners</h3>
-                <p className="text-gray-500 text-sm">
-                  Seven segments each, one winning color, soft-delete keeps
-                  spin history.
-                </p>
               </div>
               <div className="flex items-center gap-4">
                 <div className="relative">
@@ -912,7 +741,7 @@ export const SpinnerManagement: React.FC = () => {
                       <th className="px-8 py-4">Schedule</th>
                       <th className="px-8 py-4">Total</th>
                       <th className="px-8 py-4">Status</th>
-                      <th className="px-8 py-4">Winning Color</th>
+                      <th className="px-8 py-4">Winning Segment</th>
                       <th className="px-8 py-4 text-right">Actions</th>
                     </tr>
                   </thead>
@@ -928,9 +757,6 @@ export const SpinnerManagement: React.FC = () => {
                           <td className="px-8 py-4">
                             <span className="text-white font-bold">
                               {spinner.spinnerName}
-                            </span>
-                            <span className="block text-xs text-gray-500">
-                              {spinner.colorAssignments.length} segments
                             </span>
                           </td>
                           <td className="px-8 py-4 text-sm text-gray-400 whitespace-nowrap">
@@ -964,7 +790,7 @@ export const SpinnerManagement: React.FC = () => {
                                     backgroundColor: getColorHex(winner.color),
                                   }}
                                 />
-                                {winner.color?.colorName ?? `Color ${winner.colorId}`}
+                                {winner.color?.colorName ?? `Segment ${winner.position}`}
                                 <span className="text-gray-500">
                                   {formatMoney(winner.amount)}
                                 </span>

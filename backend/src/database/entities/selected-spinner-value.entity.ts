@@ -10,9 +10,11 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { decimalTransformer } from './decimal.transformer';
 import { Spinner } from './spinner.entity';
 import { SpinnerColor } from './spinner-color.entity';
 import { User } from './user.entity';
+import { UserPurchase } from './user-purchase.entity';
 
 @Entity({ name: 'selected_spinner_values' })
 @Check(
@@ -44,6 +46,28 @@ export class SelectedSpinnerValue {
 
   @Column({ name: 'is_winning_result', default: false })
   isWinningResult: boolean;
+
+  @Index()
+  @Column({ name: 'purchase_id', nullable: true })
+  purchaseId?: number | null;
+
+  @ManyToOne(() => UserPurchase, (purchase) => purchase.values, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'purchase_id' })
+  purchase?: UserPurchase | null;
+
+  /** Snapshot of the 3× winning prize for this spin. */
+  @Column({
+    name: 'winning_prize_amount',
+    type: 'numeric',
+    precision: 12,
+    scale: 2,
+    nullable: true,
+    transformer: decimalTransformer,
+  })
+  winningPrizeAmount?: number | null;
 
   @ManyToOne(() => User, (user) => user.selectedSpinnerValues, {
     onDelete: 'CASCADE',

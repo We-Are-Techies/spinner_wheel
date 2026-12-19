@@ -5,12 +5,13 @@ import {
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import {
   SelectedSpinnerValue,
   Spinner,
   SpinnerColor,
   SpinnerColorAssignment,
+  UserPurchase,
 } from '../database/entities';
 import { SelectedSpinnerValueService } from './selected-spinner-value.service';
 
@@ -65,7 +66,8 @@ const buildSpinner = (overrides: Partial<Spinner> = {}): Spinner =>
 
 describe('SelectedSpinnerValueService', () => {
   let service: SelectedSpinnerValueService;
-  let dataSource: { transaction: jest.Mock };
+  let dataSource: { transaction: jest.Mock; getRepository: jest.Mock };
+  let spinnerRepository: { update: jest.Mock };
   let manager: { getRepository: jest.Mock };
   let spinnerQueryBuilder: {
     leftJoinAndSelect: jest.Mock;
@@ -117,6 +119,9 @@ describe('SelectedSpinnerValueService', () => {
       }),
     };
 
+    spinnerRepository = {
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+    };
     dataSource = {
       transaction: jest
         .fn()
@@ -124,6 +129,7 @@ describe('SelectedSpinnerValueService', () => {
           (callback: (entityManager: unknown) => Promise<unknown>) =>
             callback(manager),
         ),
+      getRepository: jest.fn().mockReturnValue(spinnerRepository),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -154,7 +160,7 @@ describe('SelectedSpinnerValueService', () => {
     expect(result.spinnerId).toBe(7);
     expect(result.winningColorId).toBe(4);
     expect(result.winningColor?.id).toBe(4);
-    expect(result.winningAmount).toBe(20);
+    expect(result.winningAmount).toBe(60);
     expect(result.isWinner).toBe(true);
     expect(result.selections.map((selection) => selection.amount)).toEqual([
       10, 20,
@@ -173,6 +179,8 @@ describe('SelectedSpinnerValueService', () => {
         spinnerId: 7,
         selectedColor: 2,
         amount: '10.00',
+        winningPrizeAmount: 60,
+        purchaseId: null,
       }),
     );
     expect(historyRepository.create).toHaveBeenCalledWith(
@@ -182,6 +190,39 @@ describe('SelectedSpinnerValueService', () => {
         selectedColor: 4,
         amount: '20.00',
         winningColorId: 4,
+        winningPrizeAmount: 60,
+        isWinningResult: true,
+      }),
+    );
+  });
+
+  it('computes the purchase total and links history to a purchase', async () => {
+    const prepared = await service.prepareSpin(
+      manager as unknown as EntityManager,
+      7,
+      [2, 4],
+    );
+
+    expect(prepared.totalAmount).toBe(30);
+    expect(prepared.isWinner).toBe(true);
+
+    await service.persistSpin(
+      manager as unknown as EntityManager,
+      99,
+      prepared,
+      { id: 55 } as UserPurchase,
+    );
+
+    expect(historyRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        purchaseId: 55,
+        amount: '10.00',
+      }),
+    );
+    expect(historyRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        purchaseId: 55,
+        winningPrizeAmount: 60,
         isWinningResult: true,
       }),
     );
@@ -195,7 +236,7 @@ describe('SelectedSpinnerValueService', () => {
 
     expect(result.isWinner).toBe(false);
     expect(result.winningColorId).toBe(4);
-    expect(result.winningAmount).toBe(20);
+    expect(result.winningAmount).toBe(60);
     expect(
       result.selections.some((selection) => selection.isWinningResult),
     ).toBe(false);
@@ -237,7 +278,9 @@ describe('SelectedSpinnerValueService', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  describe('time window availability', () => {
+  describe('time window availability (Asia/Kolkata)', () => {
+    // Schedule below is 2026-06-15 09:00–17:00 Asia/Kolkata, which is
+    // 03:30–11:30 UTC. Instants in these tests are UTC equivalents.
     const scheduledSpinner = () =>
       buildSpinner({
         startDate: '2026-06-15',
@@ -255,7 +298,8 @@ describe('SelectedSpinnerValueService', () => {
     });
 
     it('rejects spins before the configured start time', async () => {
-      jest.setSystemTime(new Date('2026-06-15T08:59:00.000Z'));
+      // 08:59 IST
+      jest.setSystemTime(new Date('2026-06-15T03:29:00.000Z'));
       spinnerQueryBuilder.getOne.mockResolvedValueOnce(scheduledSpinner());
 
       await expect(
@@ -266,7 +310,8 @@ describe('SelectedSpinnerValueService', () => {
     });
 
     it('accepts spins inside the configured time window', async () => {
-      jest.setSystemTime(new Date('2026-06-15T12:00:00.000Z'));
+      // 12:00 IST
+      jest.setSystemTime(new Date('2026-06-15T06:30:00.000Z'));
       spinnerQueryBuilder.getOne.mockResolvedValueOnce(scheduledSpinner());
 
       const result = await service.create(99, {
@@ -279,13 +324,44 @@ describe('SelectedSpinnerValueService', () => {
     });
 
     it('rejects spins after the configured end time', async () => {
-      jest.setSystemTime(new Date('2026-06-15T17:01:00.000Z'));
+      // 17:01 IST
+      jest.setSystemTime(new Date('2026-06-15T11:31:00.000Z'));
       spinnerQueryBuilder.getOne.mockResolvedValueOnce(scheduledSpinner());
 
       await expect(
         service.create(99, { spinnerId: 7, selectedColorIds: [1] }),
       ).rejects.toBeInstanceOf(BadRequestException);
 
+      expect(historyRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('rejects spins exactly at the end time and persists inactive status', async () => {
+      // Exactly 17:00:00 IST
+      jest.setSystemTime(new Date('2026-06-15T11:30:00.000Z'));
+      spinnerQueryBuilder.getOne.mockResolvedValueOnce(scheduledSpinner());
+
+      await expect(
+        service.create(99, { spinnerId: 7, selectedColorIds: [1] }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(spinnerRepository.update).toHaveBeenCalledWith(7, {
+        activeStatus: false,
+      });
+      expect(historyRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('rejects spins seconds past the end time', async () => {
+      // 17:00:30 IST
+      jest.setSystemTime(new Date('2026-06-15T11:30:30.000Z'));
+      spinnerQueryBuilder.getOne.mockResolvedValueOnce(scheduledSpinner());
+
+      await expect(
+        service.create(99, { spinnerId: 7, selectedColorIds: [1] }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(spinnerRepository.update).toHaveBeenCalledWith(7, {
+        activeStatus: false,
+      });
       expect(historyRepository.save).not.toHaveBeenCalled();
     });
   });

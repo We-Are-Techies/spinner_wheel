@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
+import { ScheduleModule } from '@nestjs/schedule';
 import { SpinnerService } from './spinner.service';
+import { SpinnerExpirationScheduler } from './spinner-expiration.scheduler';
 import { SpinnerController } from './spinner.controller';
 import { SpinnerColorController } from './spinner-color.controller';
 import { SelectedSpinnerValueController } from './selected-spinner-value.controller';
@@ -14,6 +16,7 @@ import {
 
 @Module({
   imports: [
+    ScheduleModule.forRoot(),
     TypeOrmModule.forFeature([
       Spinner,
       SpinnerColor,
@@ -26,7 +29,11 @@ import {
     SpinnerColorController,
     SelectedSpinnerValueController,
   ],
-  providers: [SpinnerService, SelectedSpinnerValueService],
-  exports: [SpinnerService],
+  providers: [
+    SpinnerService,
+    SelectedSpinnerValueService,
+    SpinnerExpirationScheduler,
+  ],
+  exports: [SpinnerService, SelectedSpinnerValueService],
 })
 export class SpinnerModule {}
