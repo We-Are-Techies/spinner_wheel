@@ -515,7 +515,7 @@ export const SpinnerManagement: React.FC = () => {
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     <div>
                       <label htmlFor="spinner-total" className={labelClassName}>
-                        Total Amount
+                        Total Amount (₹)
                       </label>
                       <input
                         id="spinner-total"
@@ -624,6 +624,7 @@ export const SpinnerManagement: React.FC = () => {
                                 }
                                 className="w-full bg-white/5 border border-white/10 rounded-md px-2 py-1.5 text-xs text-white focus:outline-none focus:border-primary"
                                 placeholder="Amount ₹"
+                                aria-label={`Amount for segment ${index + 1}`}
                               />
                             </label>
                             <button

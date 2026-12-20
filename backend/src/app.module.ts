@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module';
 import { UserModule } from './user/user.module';
 import { RoleModule } from './role/role.module';
 import { SpinnerModule } from './spinner/spinner.module';
+import { PurchaseModule } from './purchase/purchase.module';
 import {
   Role,
   SelectedSpinnerValue,
@@ -16,6 +17,7 @@ import {
   SpinnerColor,
   SpinnerColorAssignment,
   User,
+  UserPurchase,
 } from './database/entities';
 
 @Module({
@@ -37,6 +39,7 @@ import {
           SpinnerColorAssignment,
           Spinner,
           SelectedSpinnerValue,
+          UserPurchase,
         ],
         synchronize: false,
         logging: config.get<string>('TYPEORM_LOGGING') === 'true',
@@ -46,6 +49,7 @@ import {
     UserModule,
     RoleModule,
     SpinnerModule,
+    PurchaseModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -1,6 +1,7 @@
 import { createContext } from 'react';
 import type {
   BulkSpinResult,
+  CreatePurchaseInput,
   CreateSpinnerInput,
   Purchase,
   SpinResult,
@@ -8,6 +9,7 @@ import type {
   Spinner,
   SpinnerColor,
   UpdateSpinnerInput,
+  UserPurchase,
 } from './spinnerTypes';
 
 export interface SpinnerContextType {
@@ -24,6 +26,8 @@ export interface SpinnerContextType {
   deleteSpinner: (id: number) => Promise<void>;
   recordSpin: (selection: SpinSelectionInput) => Promise<SpinResult>;
   recordBulkSpins: (selections: SpinSelectionInput[]) => Promise<BulkSpinResult>;
+  createPurchase: (input: CreatePurchaseInput) => Promise<UserPurchase>;
+  fetchMyPurchases: () => Promise<UserPurchase[]>;
 }
 
 export const SpinnerContext = createContext<SpinnerContextType | undefined>(

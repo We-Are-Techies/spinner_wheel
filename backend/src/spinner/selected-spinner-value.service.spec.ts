@@ -5,12 +5,13 @@ import {
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import {
   SelectedSpinnerValue,
   Spinner,
   SpinnerColor,
   SpinnerColorAssignment,
+  UserPurchase,
 } from '../database/entities';
 import { SelectedSpinnerValueService } from './selected-spinner-value.service';
 
@@ -159,7 +160,7 @@ describe('SelectedSpinnerValueService', () => {
     expect(result.spinnerId).toBe(7);
     expect(result.winningColorId).toBe(4);
     expect(result.winningColor?.id).toBe(4);
-    expect(result.winningAmount).toBe(20);
+    expect(result.winningAmount).toBe(60);
     expect(result.isWinner).toBe(true);
     expect(result.selections.map((selection) => selection.amount)).toEqual([
       10, 20,
@@ -178,6 +179,8 @@ describe('SelectedSpinnerValueService', () => {
         spinnerId: 7,
         selectedColor: 2,
         amount: '10.00',
+        winningPrizeAmount: 60,
+        purchaseId: null,
       }),
     );
     expect(historyRepository.create).toHaveBeenCalledWith(
@@ -187,6 +190,39 @@ describe('SelectedSpinnerValueService', () => {
         selectedColor: 4,
         amount: '20.00',
         winningColorId: 4,
+        winningPrizeAmount: 60,
+        isWinningResult: true,
+      }),
+    );
+  });
+
+  it('computes the purchase total and links history to a purchase', async () => {
+    const prepared = await service.prepareSpin(
+      manager as unknown as EntityManager,
+      7,
+      [2, 4],
+    );
+
+    expect(prepared.totalAmount).toBe(30);
+    expect(prepared.isWinner).toBe(true);
+
+    await service.persistSpin(
+      manager as unknown as EntityManager,
+      99,
+      prepared,
+      { id: 55 } as UserPurchase,
+    );
+
+    expect(historyRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        purchaseId: 55,
+        amount: '10.00',
+      }),
+    );
+    expect(historyRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        purchaseId: 55,
+        winningPrizeAmount: 60,
         isWinningResult: true,
       }),
     );
@@ -200,7 +236,7 @@ describe('SelectedSpinnerValueService', () => {
 
     expect(result.isWinner).toBe(false);
     expect(result.winningColorId).toBe(4);
-    expect(result.winningAmount).toBe(20);
+    expect(result.winningAmount).toBe(60);
     expect(
       result.selections.some((selection) => selection.isWinningResult),
     ).toBe(false);

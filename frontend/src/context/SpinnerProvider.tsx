@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { SpinnerContext } from './spinnerContext';
 import type {
   BulkSpinResult,
+  CreatePurchaseInput,
   CreateSpinnerInput,
   Purchase,
   SpinResult,
@@ -10,6 +11,7 @@ import type {
   Spinner,
   SpinnerColor,
   UpdateSpinnerInput,
+  UserPurchase,
 } from './spinnerTypes';
 import { getApiErrorMessage } from '../components/auth/authErrors';
 
@@ -188,6 +190,20 @@ export const SpinnerProvider: React.FC<{ children: ReactNode }> = ({
     [],
   );
 
+  const createPurchase = useCallback(
+    async (input: CreatePurchaseInput): Promise<UserPurchase> => {
+      return apiRequest<UserPurchase>('/purchases', {
+        method: 'POST',
+        body: input,
+      });
+    },
+    [],
+  );
+
+  const fetchMyPurchases = useCallback(async (): Promise<UserPurchase[]> => {
+    return apiRequest<UserPurchase[]>('/purchases/me');
+  }, []);
+
   const value = useMemo(
     () => ({
       spinners,
@@ -203,6 +219,8 @@ export const SpinnerProvider: React.FC<{ children: ReactNode }> = ({
       deleteSpinner,
       recordSpin,
       recordBulkSpins,
+      createPurchase,
+      fetchMyPurchases,
     }),
     [
       spinners,
@@ -218,6 +236,8 @@ export const SpinnerProvider: React.FC<{ children: ReactNode }> = ({
       deleteSpinner,
       recordSpin,
       recordBulkSpins,
+      createPurchase,
+      fetchMyPurchases,
     ],
   );
 

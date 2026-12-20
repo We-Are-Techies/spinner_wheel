@@ -34,6 +34,6 @@ import {
     SelectedSpinnerValueService,
     SpinnerExpirationScheduler,
   ],
-  exports: [SpinnerService],
+  exports: [SpinnerService, SelectedSpinnerValueService],
 })
 export class SpinnerModule {}

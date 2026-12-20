@@ -96,6 +96,7 @@ export interface SpinResult {
   spinnerId: number;
   winningColorId: number;
   winningColor: SpinnerColor | null;
+  /** 3× the winning colour's purchase amount, determined by the server. */
   winningAmount: number;
   isWinner: boolean;
   selections: SpinSelectionResult[];
@@ -104,4 +105,55 @@ export interface SpinResult {
 export interface BulkSpinResult {
   results: SpinResult[];
   count: number;
+}
+
+export type PurchaseStatus =
+  | 'pending'
+  | 'paid'
+  | 'failed'
+  | 'cancelled'
+  | 'refunded';
+
+export interface CreatePurchaseInput {
+  spinnerId: number;
+  selectedColorIds: number[];
+  idempotencyKey?: string;
+}
+
+export interface UserPurchaseSelection {
+  id: number;
+  colorId: number;
+  colorName: string | null;
+  colorSlug: string | null;
+  colorHex: string | null;
+  amount: number;
+  isWinningResult: boolean;
+}
+
+export interface UserPurchaseSpinner {
+  id: number;
+  spinnerName: string;
+  startDate: string | null;
+  endDate: string | null;
+  startTime: string | null;
+  endTime: string | null;
+  activeStatus: boolean;
+}
+
+export interface UserPurchase {
+  id: number;
+  reference: string;
+  status: PurchaseStatus;
+  currency: string;
+  totalAmount: number;
+  paymentReference: string | null;
+  paidAt: string | null;
+  createdAt: string;
+  spinner: UserPurchaseSpinner | null;
+  winningColorId: number | null;
+  winningColor: SpinnerColor | null;
+  /** 3× the winning colour's purchase amount, snapshotted by the server. */
+  winningPrizeAmount: number | null;
+  isWinner: boolean;
+  selections: UserPurchaseSelection[];
 }
