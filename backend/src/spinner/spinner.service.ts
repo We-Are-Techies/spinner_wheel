@@ -17,6 +17,11 @@ import {
   validateSpinnerAssignmentSet,
   validateSpinnerSchedule,
 } from './dto/spinner-assignment.validator';
+import {
+  getKolkataNowParts,
+  isSpinnerExpired,
+  normalizeStoredTime,
+} from './spinner-schedule';
 
 interface SafeColor {
   id: number;
@@ -74,6 +79,14 @@ export class SpinnerService {
       createSpinnerDto.startTime,
       createSpinnerDto.endTime,
     );
+    if (
+      (createSpinnerDto.activeStatus ?? true) &&
+      isSpinnerExpired(createSpinnerDto, getKolkataNowParts())
+    ) {
+      throw new BadRequestException(
+        'Cannot create an expired spinner with active status enabled. Update its end date/time first.',
+      );
+    }
     this.assertValidAssignments(
       createSpinnerDto.colorAssignments,
       createSpinnerDto.totalAmount,
@@ -116,7 +129,27 @@ export class SpinnerService {
     });
   }
 
+  async deactivateExpiredSpinners(now: Date = new Date()): Promise<number> {
+    const { date: today, time: nowTime } = getKolkataNowParts(now);
+
+    const result = await this.spinners
+      .createQueryBuilder()
+      .update(Spinner)
+      .set({ activeStatus: false })
+      .where('active_status = :activeStatus', { activeStatus: true })
+      .andWhere('deleted_at IS NULL')
+      .andWhere(
+        '(end_date < :today OR (end_date = :today AND end_time IS NOT NULL AND end_time <= :nowTime))',
+        { today, nowTime },
+      )
+      .execute();
+
+    return result.affected ?? 0;
+  }
+
   async findAllForAdmin(): Promise<AdminSpinner[]> {
+    await this.deactivateExpiredSpinners();
+
     const spinners = await this.spinnerQuery(this.spinners)
       .where('spinner.deletedAt IS NULL')
       .orderBy('spinner.createdAt', 'DESC')
@@ -127,18 +160,22 @@ export class SpinnerService {
   }
 
   async findAllAvailable(): Promise<PublicSpinner[]> {
-    const today = new Date().toISOString().slice(0, 10);
+    await this.deactivateExpiredSpinners();
+
+    const { date: today, time: nowTime } = getKolkataNowParts();
     const spinners = await this.spinnerQuery(this.spinners)
       .where('spinner.deletedAt IS NULL')
       .andWhere('spinner.activeStatus = :activeStatus', {
         activeStatus: true,
       })
-      .andWhere('(spinner.startDate IS NULL OR spinner.startDate <= :today)', {
-        today,
-      })
-      .andWhere('(spinner.endDate IS NULL OR spinner.endDate >= :today)', {
-        today,
-      })
+      .andWhere(
+        '(spinner.startDate IS NULL OR spinner.startDate < :today OR (spinner.startDate = :today AND (spinner.startTime IS NULL OR spinner.startTime <= :nowTime)))',
+        { today, nowTime },
+      )
+      .andWhere(
+        '(spinner.endDate IS NULL OR spinner.endDate > :todayEnd OR (spinner.endDate = :todayEnd AND (spinner.endTime IS NULL OR spinner.endTime > :nowTimeEnd)))',
+        { todayEnd: today, nowTimeEnd: nowTime },
+      )
       .orderBy('spinner.createdAt', 'DESC')
       .addOrderBy('assignment.position', 'ASC')
       .getMany();
@@ -176,6 +213,20 @@ export class SpinnerService {
           ? updateSpinnerDto.endTime
           : this.normalizeTime(currentSpinner.endTime);
       this.assertValidSchedule(startDate, endDate, startTime, endTime);
+
+      const resultingActiveStatus =
+        updateSpinnerDto.activeStatus ?? currentSpinner.activeStatus;
+      if (
+        resultingActiveStatus &&
+        isSpinnerExpired(
+          { startDate, endDate, startTime, endTime },
+          getKolkataNowParts(),
+        )
+      ) {
+        throw new BadRequestException(
+          'Cannot activate an expired spinner. Update its end date/time first.',
+        );
+      }
 
       let targetTotalAmount = currentSpinner.totalAmount ?? null;
       if (updateSpinnerDto.totalAmount !== undefined) {
@@ -268,6 +319,12 @@ export class SpinnerService {
     });
     if (!spinner) {
       throw new NotFoundException('Spinner not found');
+    }
+
+    if (activeStatus && isSpinnerExpired(spinner, getKolkataNowParts())) {
+      throw new BadRequestException(
+        'Cannot activate an expired spinner. Update its end date/time first.',
+      );
     }
 
     if (spinner.activeStatus !== activeStatus) {
@@ -374,7 +431,7 @@ export class SpinnerService {
     if (!value) {
       return null;
     }
-    return value.slice(0, 5);
+    return normalizeStoredTime(value) ?? value.slice(0, 8);
   }
 
   private toDatabaseTime(value?: string | null): string | null {

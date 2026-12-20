@@ -122,10 +122,10 @@ export function validateSpinnerSchedule(
     startDate === endDate &&
     startTimeValue !== undefined &&
     endTimeValue !== undefined &&
-    startTimeValue > endTimeValue
+    startTimeValue >= endTimeValue
   ) {
     errors.push(
-      'startTime must not be after endTime when startDate and endDate are the same',
+      'endTime must be after startTime when startDate and endDate are the same',
     );
   }
 
